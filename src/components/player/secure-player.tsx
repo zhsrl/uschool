@@ -63,6 +63,65 @@ export function SecurePlayer({ load, viewer, title, poster, onProgress, autoStar
     let player: Plyr | undefined;
     let cancelled = false;
 
+    // Телефоны и планшеты (касание без наведения): родной плеер устройства. Свой полный экран
+    // и поворот у него работают надёжно, а Plyr на iOS/Android с этим не справляется.
+    if (window.matchMedia("(pointer: coarse) and (hover: none)").matches) {
+      // Позицию шлём раз в 15 секунд, на паузе и в конце.
+      let sent = 0;
+      const save = (position: number, duration: number, force: boolean) => {
+        if (!duration || !position) return;
+        if (!force && Date.now() - sent < 15_000) return;
+        sent = Date.now();
+        report.current?.({ position, duration })?.catch(() => {});
+      };
+
+      if (source.provider === "youtube") {
+        const frame = document.createElement("iframe");
+        const params = new URLSearchParams({ playsinline: "1", rel: "0", modestbranding: "1", enablejsapi: "1", origin: window.location.origin });
+        frame.src = `https://www.youtube-nocookie.com/embed/${source.youtubeId}?${params}`;
+        frame.title = title;
+        frame.allow = "autoplay; fullscreen; encrypted-media";
+        frame.allowFullscreen = true;
+        frame.style.cssText = "width:100%;aspect-ratio:16/9;border:0;display:block";
+        // Позицию YouTube сообщает сам через postMessage, отдельная библиотека не нужна.
+        const onMessage = (event: MessageEvent) => {
+          if (event.source !== frame.contentWindow || typeof event.data !== "string") return;
+          try {
+            const data = JSON.parse(event.data) as { event?: string; info?: { currentTime?: number; duration?: number; playerState?: number } };
+            if (data.event !== "infoDelivery" || !data.info) return;
+            const { currentTime = 0, duration = 0, playerState } = data.info;
+            save(currentTime, duration, playerState === 2 || playerState === 0);
+          } catch {
+            // не наше сообщение
+          }
+        };
+        window.addEventListener("message", onMessage);
+        frame.onload = () => frame.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*");
+        host.appendChild(frame);
+        return () => {
+          window.removeEventListener("message", onMessage);
+          host.replaceChildren();
+        };
+      }
+
+      const video = document.createElement("video");
+      video.src = source.url;
+      video.controls = true;
+      video.playsInline = true;
+      video.setAttribute("controlslist", "nodownload noremoteplayback");
+      video.setAttribute("disablepictureinpicture", "");
+      video.style.cssText = "width:100%;aspect-ratio:16/9;display:block;background:black";
+      video.onerror = () => setError(t("playFailed"));
+      video.ontimeupdate = () => save(video.currentTime, video.duration, false);
+      video.onpause = () => save(video.currentTime, video.duration, true);
+      video.onended = () => save(video.currentTime, video.duration, true);
+      host.appendChild(video);
+      return () => {
+        video.pause();
+        host.replaceChildren();
+      };
+    }
+
     // Элемент плеера создаём здесь, а не в разметке: ID/ссылка появляются только после запуска.
     let media: HTMLElement;
     if (source.provider === "youtube") {
@@ -135,7 +194,7 @@ export function SecurePlayer({ load, viewer, title, poster, onProgress, autoStar
       player?.destroy();
       host.replaceChildren();
     };
-  }, [source, t]);
+  }, [source, t, title]);
 
   if (!source) {
     return (
