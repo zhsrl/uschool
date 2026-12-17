@@ -82,6 +82,7 @@ export function SecurePlayer({ load, viewer, title, poster, onProgress, autoStar
 
     import("plyr").then(({ default: PlyrClass }) => {
       if (cancelled) return;
+      const isIos = /iPhone|iPod|iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
       player = new PlyrClass(media, {
         // без pip и download: в «картинке в картинке» не видно водяного знака
         controls: ["play-large", "play", "progress", "current-time", "mute", "volume", "settings", "fullscreen"],
@@ -93,12 +94,13 @@ export function SecurePlayer({ load, viewer, title, poster, onProgress, autoStar
         blankVideo: "",
         ratio: "16:9",
         // полноэкранным делаем весь контейнер вместе с водяным знаком
-        // На iPhone requestFullscreen для div не работает (только для <video>), поэтому там
-        // принудительно используем режим «на всё окно» — водяной знак остаётся в кадре.
+        // iOS: у <video> включаем нативный полный экран — он закрывает интерфейс Safari и при повороте.
+        // У YouTube (iframe) нативного нет — там остаётся режим «на всё окно». Водяной знак в нативном
+        // режиме не виден: это ограничение iOS.
         fullscreen: {
           enabled: true,
-          iosNative: false,
-          fallback: /iPhone|iPod|iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ? "force" : true,
+          iosNative: isIos,
+          fallback: isIos ? "force" : true,
           container: "[data-player-stage]",
         },
         youtube: { noCookie: true, rel: 0, modestbranding: 1, disablekb: 1, iv_load_policy: 3, fs: 0, playsinline: 1, showinfo: 0,  },
