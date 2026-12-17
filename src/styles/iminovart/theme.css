@@ -1,0 +1,363 @@
+/* Сгенерировано @iminovart/tokens из tokens/*.json — не редактировать вручную. */
+@import "./tokens.css";
+@import "./base.css";
+
+@theme inline {
+  --*: initial;
+
+  --color-canvas: var(--iv-color-canvas);
+  --color-island: var(--iv-color-island);
+  --color-sunken: var(--iv-color-sunken);
+  --color-hover: var(--iv-color-hover);
+  --color-divider: var(--iv-color-divider);
+  --color-text: var(--iv-color-text);
+  --color-text-muted: var(--iv-color-text-muted);
+  --color-text-subtle: var(--iv-color-text-subtle);
+  --color-primary: var(--iv-color-primary);
+  --color-primary-hover: var(--iv-color-primary-hover);
+  --color-on-primary: var(--iv-color-on-primary);
+  --color-accent: var(--iv-color-accent);
+  --color-accent-hover: var(--iv-color-accent-hover);
+  --color-on-accent: var(--iv-color-on-accent);
+  --color-accent-text: var(--iv-color-accent-text);
+  --color-accent-subtle: var(--iv-color-accent-subtle);
+  --color-success: var(--iv-color-success);
+  --color-success-subtle: var(--iv-color-success-subtle);
+  --color-warning: var(--iv-color-warning);
+  --color-warning-subtle: var(--iv-color-warning-subtle);
+  --color-error: var(--iv-color-error);
+  --color-error-subtle: var(--iv-color-error-subtle);
+  --color-info: var(--iv-color-info);
+  --color-info-subtle: var(--iv-color-info-subtle);
+  --color-tag-peach: var(--iv-color-tag-peach);
+  --color-tag-peach-subtle: var(--iv-color-tag-peach-subtle);
+  --color-tag-lilac: var(--iv-color-tag-lilac);
+  --color-tag-lilac-subtle: var(--iv-color-tag-lilac-subtle);
+  --color-chart-1: var(--iv-color-chart-1);
+  --color-chart-2: var(--iv-color-chart-2);
+  --color-chart-3: var(--iv-color-chart-3);
+  --color-chart-4: var(--iv-color-chart-4);
+  --color-chart-5: var(--iv-color-chart-5);
+  --color-chart-6: var(--iv-color-chart-6);
+  --color-chart-7: var(--iv-color-chart-7);
+  --color-chart-8: var(--iv-color-chart-8);
+  --color-chart-other: var(--iv-color-chart-other);
+  --color-scrim: var(--iv-color-scrim);
+
+  --spacing-0: var(--iv-space-0);
+  --spacing-050: var(--iv-space-050);
+  --spacing-100: var(--iv-space-100);
+  --spacing-150: var(--iv-space-150);
+  --spacing-200: var(--iv-space-200);
+  --spacing-250: var(--iv-space-250);
+  --spacing-300: var(--iv-space-300);
+  --spacing-350: var(--iv-space-350);
+  --spacing-400: var(--iv-space-400);
+  --spacing-450: var(--iv-space-450);
+  --spacing-500: var(--iv-space-500);
+  --spacing-550: var(--iv-space-550);
+  --spacing-600: var(--iv-space-600);
+  --spacing-800: var(--iv-space-800);
+
+  --radius-050: var(--iv-radius-050);
+  --radius-100: var(--iv-radius-100);
+  --radius-200: var(--iv-radius-200);
+  --radius-300: var(--iv-radius-300);
+  --radius-400: var(--iv-radius-400);
+  --radius-full: var(--iv-radius-full);
+
+  --font-sans: var(--iv-font-family-sans);
+  --font-mono: var(--iv-font-family-mono);
+  --font-weight-400: var(--iv-font-weight-400);
+  --font-weight-500: var(--iv-font-weight-500);
+  --font-weight-600: var(--iv-font-weight-600);
+  --default-font-family: var(--iv-font-family-sans);
+  --default-mono-font-family: var(--iv-font-family-mono);
+
+  --text-display-l: var(--iv-text-display-l-size);
+  --text-display-l--line-height: var(--iv-text-display-l-line-height);
+  --text-display-l--letter-spacing: var(--iv-text-display-l-letter-spacing);
+  --text-display-l--font-weight: var(--iv-text-display-l-weight);
+  --text-display-m: var(--iv-text-display-m-size);
+  --text-display-m--line-height: var(--iv-text-display-m-line-height);
+  --text-display-m--letter-spacing: var(--iv-text-display-m-letter-spacing);
+  --text-display-m--font-weight: var(--iv-text-display-m-weight);
+  --text-display-s: var(--iv-text-display-s-size);
+  --text-display-s--line-height: var(--iv-text-display-s-line-height);
+  --text-display-s--letter-spacing: var(--iv-text-display-s-letter-spacing);
+  --text-display-s--font-weight: var(--iv-text-display-s-weight);
+  --text-heading-l: var(--iv-text-heading-l-size);
+  --text-heading-l--line-height: var(--iv-text-heading-l-line-height);
+  --text-heading-l--letter-spacing: var(--iv-text-heading-l-letter-spacing);
+  --text-heading-l--font-weight: var(--iv-text-heading-l-weight);
+  --text-heading-m: var(--iv-text-heading-m-size);
+  --text-heading-m--line-height: var(--iv-text-heading-m-line-height);
+  --text-heading-m--letter-spacing: var(--iv-text-heading-m-letter-spacing);
+  --text-heading-m--font-weight: var(--iv-text-heading-m-weight);
+  --text-heading-s: var(--iv-text-heading-s-size);
+  --text-heading-s--line-height: var(--iv-text-heading-s-line-height);
+  --text-heading-s--letter-spacing: var(--iv-text-heading-s-letter-spacing);
+  --text-heading-s--font-weight: var(--iv-text-heading-s-weight);
+  --text-title-l: var(--iv-text-title-l-size);
+  --text-title-l--line-height: var(--iv-text-title-l-line-height);
+  --text-title-l--letter-spacing: var(--iv-text-title-l-letter-spacing);
+  --text-title-l--font-weight: var(--iv-text-title-l-weight);
+  --text-title-m: var(--iv-text-title-m-size);
+  --text-title-m--line-height: var(--iv-text-title-m-line-height);
+  --text-title-m--letter-spacing: var(--iv-text-title-m-letter-spacing);
+  --text-title-m--font-weight: var(--iv-text-title-m-weight);
+  --text-title-s: var(--iv-text-title-s-size);
+  --text-title-s--line-height: var(--iv-text-title-s-line-height);
+  --text-title-s--letter-spacing: var(--iv-text-title-s-letter-spacing);
+  --text-title-s--font-weight: var(--iv-text-title-s-weight);
+  --text-body-l: var(--iv-text-body-l-size);
+  --text-body-l--line-height: var(--iv-text-body-l-line-height);
+  --text-body-l--letter-spacing: var(--iv-text-body-l-letter-spacing);
+  --text-body-l--font-weight: var(--iv-text-body-l-weight);
+  --text-body-m: var(--iv-text-body-m-size);
+  --text-body-m--line-height: var(--iv-text-body-m-line-height);
+  --text-body-m--letter-spacing: var(--iv-text-body-m-letter-spacing);
+  --text-body-m--font-weight: var(--iv-text-body-m-weight);
+  --text-body-s: var(--iv-text-body-s-size);
+  --text-body-s--line-height: var(--iv-text-body-s-line-height);
+  --text-body-s--letter-spacing: var(--iv-text-body-s-letter-spacing);
+  --text-body-s--font-weight: var(--iv-text-body-s-weight);
+  --text-label-l: var(--iv-text-label-l-size);
+  --text-label-l--line-height: var(--iv-text-label-l-line-height);
+  --text-label-l--letter-spacing: var(--iv-text-label-l-letter-spacing);
+  --text-label-l--font-weight: var(--iv-text-label-l-weight);
+  --text-label-m: var(--iv-text-label-m-size);
+  --text-label-m--line-height: var(--iv-text-label-m-line-height);
+  --text-label-m--letter-spacing: var(--iv-text-label-m-letter-spacing);
+  --text-label-m--font-weight: var(--iv-text-label-m-weight);
+  --text-label-s: var(--iv-text-label-s-size);
+  --text-label-s--line-height: var(--iv-text-label-s-line-height);
+  --text-label-s--letter-spacing: var(--iv-text-label-s-letter-spacing);
+  --text-label-s--font-weight: var(--iv-text-label-s-weight);
+  --text-caption: var(--iv-text-caption-size);
+  --text-caption--line-height: var(--iv-text-caption-line-height);
+  --text-caption--letter-spacing: var(--iv-text-caption-letter-spacing);
+  --text-caption--font-weight: var(--iv-text-caption-weight);
+  --text-code-m: var(--iv-text-code-m-size);
+  --text-code-m--line-height: var(--iv-text-code-m-line-height);
+  --text-code-m--letter-spacing: var(--iv-text-code-m-letter-spacing);
+  --text-code-m--font-weight: var(--iv-text-code-m-weight);
+  --text-code-s: var(--iv-text-code-s-size);
+  --text-code-s--line-height: var(--iv-text-code-s-line-height);
+  --text-code-s--letter-spacing: var(--iv-text-code-s-letter-spacing);
+  --text-code-s--font-weight: var(--iv-text-code-s-weight);
+
+  --shadow-100: var(--iv-shadow-100);
+  --ease-100: var(--iv-ease-100);
+  --ease-200: var(--iv-ease-200);
+  --ease-300: var(--iv-ease-300);
+  --ease-400: var(--iv-ease-400);
+  --default-transition-duration: var(--iv-duration-200);
+  --default-transition-timing-function: var(--iv-ease-100);
+
+  --animate-spin: spin 0.8s linear infinite;
+  --animate-enter: enter var(--iv-duration-300) var(--iv-ease-100) both;
+  --animate-exit: exit var(--iv-duration-200) var(--iv-ease-200) both;
+  --animate-pop-in: pop-in var(--iv-duration-200) var(--iv-ease-100);
+  --animate-pop-out: pop-out var(--iv-duration-100) var(--iv-ease-200);
+  --animate-fade-in: fade-in var(--iv-duration-400) var(--iv-ease-100);
+  --animate-fade-out: fade-out var(--iv-duration-200) var(--iv-ease-200);
+  --animate-overlay-in: pop-in var(--iv-duration-400) var(--iv-ease-100);
+  --animate-overlay-out: pop-out var(--iv-duration-200) var(--iv-ease-200);
+  --animate-slide-in-left: slide-in-left var(--iv-duration-400) var(--iv-ease-100);
+  --animate-slide-out-left: slide-out-left var(--iv-duration-200) var(--iv-ease-200);
+  --animate-slide-in-right: slide-in-right var(--iv-duration-400) var(--iv-ease-100);
+  --animate-slide-out-right: slide-out-right var(--iv-duration-200) var(--iv-ease-200);
+  --animate-slide-in-bottom: slide-in-bottom var(--iv-duration-400) var(--iv-ease-100);
+  --animate-slide-out-bottom: slide-out-bottom var(--iv-duration-200) var(--iv-ease-200);
+  --blur-100: 6px;
+  --animate-draw: draw var(--iv-duration-700) var(--iv-ease-100) both;
+  --animate-draw-fast: draw var(--iv-duration-200) var(--iv-ease-100) both;
+  --animate-shake: shake var(--iv-duration-300) var(--iv-ease-300);
+  --animate-shine: shine var(--iv-duration-700) var(--iv-ease-300);
+  --animate-shine-loop: shine 2.4s var(--iv-ease-300) infinite;
+  --animate-shimmer: shine 1.4s var(--iv-ease-300) infinite;
+  --animate-grow-in: grow-in var(--iv-duration-200) var(--iv-ease-400);
+  --animate-grow-out: grow-out var(--iv-duration-100) var(--iv-ease-200) forwards;
+  --animate-scale-in: scale-in var(--iv-duration-200) var(--iv-ease-100);
+  --animate-bump: bump var(--iv-duration-200) var(--iv-ease-100);
+  --animate-halo: halo var(--iv-duration-400) var(--iv-ease-100);
+  --animate-roll-in-up: roll-in-up var(--iv-duration-200) var(--iv-ease-100);
+  --animate-roll-in-down: roll-in-down var(--iv-duration-200) var(--iv-ease-100);
+  --animate-roll-out-up: roll-out-up var(--iv-duration-200) var(--iv-ease-100) forwards;
+  --animate-roll-out-down: roll-out-down var(--iv-duration-200) var(--iv-ease-100) forwards;
+  --animate-enter-from-left: enter-from-left var(--iv-duration-300) var(--iv-ease-100) both;
+  --animate-enter-from-right: enter-from-right var(--iv-duration-300) var(--iv-ease-100) both;
+  --animate-island-in: island-in var(--iv-duration-400) var(--iv-ease-100);
+  --animate-island-out: island-out var(--iv-duration-200) var(--iv-ease-200) forwards;
+  --animate-glide-in: glide-in var(--iv-duration-200) var(--iv-ease-100);
+  --animate-tilt-in: tilt-in var(--iv-duration-300) var(--iv-ease-100);
+  --animate-grow-y: grow-y var(--iv-duration-700) var(--iv-ease-100) both;
+  --animate-reveal-x: reveal-x var(--iv-duration-700) var(--iv-ease-100) both;
+  --animate-expand: expand var(--iv-duration-300) var(--iv-ease-100);
+  --animate-collapse: collapse var(--iv-duration-200) var(--iv-ease-200);
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes draw { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
+  @keyframes shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+  @keyframes shine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+  @keyframes grow-in { from { opacity: 0; transform: scale(0.6); } }
+  @keyframes grow-out { to { opacity: 0; transform: scale(0.6); } }
+  @keyframes scale-in { from { transform: scale(0); } }
+  @keyframes bump { from { transform: scale(1.3); } }
+  @keyframes halo { from { box-shadow: 0 0 0 0 var(--iv-color-accent); } to { box-shadow: 0 0 0 8px transparent; } }
+  @keyframes roll-in-up { from { transform: translateY(100%); } }
+  @keyframes roll-in-down { from { transform: translateY(-100%); } }
+  @keyframes roll-out-up { to { transform: translateY(-100%); } }
+  @keyframes roll-out-down { to { transform: translateY(100%); } }
+  @keyframes enter-from-left { from { opacity: 0; transform: translateX(-24px); } }
+  @keyframes enter-from-right { from { opacity: 0; transform: translateX(24px); } }
+  @keyframes island-in { from { clip-path: inset(0 calc(50% - 24px) round 999px); opacity: 0; } }
+  @keyframes island-out { to { clip-path: inset(0 calc(50% - 24px) round 999px); opacity: 0; } }
+  @keyframes glide-in { from { transform: translateX(var(--glide-from, 0)); } }
+  @keyframes tilt-in { from { opacity: 0; transform: translateY(4px) rotate(-6deg); } }
+  @keyframes grow-y { from { transform: scaleY(0); } }
+  @keyframes reveal-x { from { clip-path: inset(0 100% 0 0); } }
+  @keyframes expand { from { height: 0; opacity: 0; } to { height: var(--radix-accordion-content-height); } }
+  @keyframes collapse { from { height: var(--radix-accordion-content-height); } to { height: 0; opacity: 0; } }
+  @keyframes enter { from { opacity: 0; transform: translateY(4px); } }
+  @keyframes exit { to { opacity: 0; transform: translateY(4px); } }
+  @keyframes pop-in { from { opacity: 0; transform: scale(0.96); } }
+  @keyframes pop-out { to { opacity: 0; transform: scale(0.96); } }
+  @keyframes fade-in { from { opacity: 0; } }
+  @keyframes fade-out { to { opacity: 0; } }
+  @keyframes slide-in-left { from { transform: translateX(-100%); } }
+  @keyframes slide-out-left { to { transform: translateX(-100%); } }
+  @keyframes slide-in-right { from { transform: translateX(100%); } }
+  @keyframes slide-out-right { to { transform: translateX(100%); } }
+  @keyframes slide-in-bottom { from { transform: translateY(100%); } }
+  @keyframes slide-out-bottom { to { transform: translateY(100%); } }
+
+  --breakpoint-bp-100: 640px;
+  --breakpoint-bp-200: 768px;
+  --breakpoint-bp-300: 1024px;
+  --breakpoint-bp-400: 1280px;
+  --container-container-100: 1280px;
+  --container-overlay-100: 240px;
+  --container-overlay-200: 360px;
+  --container-overlay-300: 440px;
+  --container-overlay-400: 640px;
+}
+
+@utility shine {
+  position: relative;
+  overflow: hidden;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(100deg, transparent 20%, var(--shine-color, color-mix(in srgb, var(--iv-color-on-accent) 35%, transparent)) 50%, transparent 80%);
+    transform: translateX(-100%);
+  }
+}
+
+/* Мягкий блик для заглушек: цвет острова поверх sunken. */
+@utility shine-soft {
+  --shine-color: color-mix(in srgb, var(--iv-color-island) 70%, transparent);
+}
+
+/* Луч по контуру: зелёный блик бегает по рамке (бейдж «Pro»). */
+@property --beam-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@utility beam {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: conic-gradient(from var(--beam-angle), transparent 0 70%, var(--iv-color-accent) 85%, transparent 100%);
+    mask: linear-gradient(black 0 0) content-box exclude, linear-gradient(black 0 0);
+    animation: beam-spin 3s linear infinite;
+  }
+}
+
+@keyframes beam-spin {
+  to {
+    --beam-angle: 360deg;
+  }
+}
+
+/* Столбец графика растёт от основания (SVG: опора — своя рамка, низ). */
+@utility grow-y {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: var(--animate-grow-y);
+}
+
+/* Наклон в 3D к курсору (Card tilt): углы --tilt-x / --tilt-y ставит компонент. */
+@utility tilt {
+  transform: perspective(600px) rotateX(var(--tilt-y, 0deg)) rotateY(var(--tilt-x, 0deg));
+  transition: transform var(--iv-duration-200) var(--iv-ease-100);
+}
+
+/* Заливка Progress: доля из --progress, рост по ширине. */
+@utility progress-fill {
+  width: var(--progress, 0%);
+  transition: width var(--iv-duration-300) var(--iv-ease-400);
+}
+
+@utility stagger {
+  animation-delay: calc(var(--stagger, 0) * 50ms);
+}
+
+@utility stagger-children {
+  & > * {
+    animation: var(--animate-enter);
+    animation-delay: calc(var(--stagger-base, 0ms) + var(--stagger-step, 0) * 50ms);
+  }
+  & > :nth-child(2) { --stagger-step: 1; }
+  & > :nth-child(3) { --stagger-step: 2; }
+  & > :nth-child(4) { --stagger-step: 3; }
+  & > :nth-child(5) { --stagger-step: 4; }
+  & > :nth-child(6) { --stagger-step: 5; }
+  & > :nth-child(7) { --stagger-step: 6; }
+  & > :nth-child(8) { --stagger-step: 7; }
+  & > :nth-child(9) { --stagger-step: 8; }
+  & > :nth-child(10) { --stagger-step: 9; }
+  & > :nth-child(11) { --stagger-step: 10; }
+  & > :nth-child(12) { --stagger-step: 11; }
+  & > :nth-child(n + 13) { --stagger-step: 12; }
+}
+
+@utility auto-height {
+  height: var(--auto-height, auto);
+  transition: height var(--iv-duration-300) var(--iv-ease-100);
+}
+
+@utility toast-stack {
+  grid-area: 1 / 1;
+  align-self: end;
+  z-index: calc(10 - var(--toast-index, 0));
+  transform-origin: bottom center;
+  transform: translateY(calc(var(--toast-index, 0) * -10px)) scale(calc(1 - var(--toast-index, 0) * 0.05));
+  transition: transform var(--iv-duration-300) var(--iv-ease-100), opacity var(--iv-duration-300) var(--iv-ease-100);
+  :hover > &,
+  :focus-within > & {
+    transform: translateY(calc(var(--toast-index, 0) * (-100% - 8px)));
+  }
+}
+
+@utility indicator {
+  position: absolute;
+  left: var(--indicator-x, 0);
+  top: var(--indicator-y, 0);
+  width: var(--indicator-w, 0);
+  height: var(--indicator-h, 0);
+  pointer-events: none;
+  transition-property: left, top, width, height, opacity;
+  transition-duration: var(--iv-duration-300);
+  transition-timing-function: var(--iv-ease-100);
+}

@@ -1,0 +1,18 @@
+/* Из пары логотипов виден тот, что подходит теме: выбранной в настройках (data-theme), а без выбора — системной. */
+[data-logo="dark"] {
+  display: none;
+}
+:root[data-theme="dark"] [data-logo="dark"] {
+  display: block;
+}
+:root[data-theme="dark"] [data-logo="light"] {
+  display: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) [data-logo="dark"] {
+    display: block;
+  }
+  :root:not([data-theme="light"]) [data-logo="light"] {
+    display: none;
+  }
+}

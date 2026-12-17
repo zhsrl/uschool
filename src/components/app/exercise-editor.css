@@ -1,0 +1,9 @@
+/* Слово в поле по центру, как в макете. Класс на обёртке Input до самого input не доходит. */
+input[data-center] {
+  text-align: center;
+}
+
+/* Поле слова шириной со слово. Где field-sizing не поддержан, ширину задаёт атрибут size. */
+input[data-fit] {
+  field-sizing: content;
+}

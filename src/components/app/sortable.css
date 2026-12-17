@@ -1,0 +1,4 @@
+/* Смещение элемента при перетаскивании: число приходит из use-sortable переменной --drag-y. */
+[data-drag-offset] {
+  translate: 0 var(--drag-y);
+}

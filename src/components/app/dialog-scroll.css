@@ -1,0 +1,10 @@
+/*
+ * Прокручиваемое тело диалога под неподвижными заголовком и крестиком.
+ * Нужно, потому что max-h-full панели DialogContent в grid не срабатывает.
+ * 10rem — отступы окна, панели и высота заголовка.
+ */
+[data-dialog-scroll] {
+  max-height: calc(100dvh - 10rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

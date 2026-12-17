@@ -1,26 +1,25 @@
 @import "tailwindcss";
-
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@import "../styles/iminovart/theme.css";
+/*
+ * Подсказкам добавлено воздуха сверху и снизу. Компонент в components/ui не правим,
+ * а className через IconButton до подсказки не доходит.
+ */
+[role="tooltip"][data-side] {
+  padding-block: var(--spacing-100);
 }
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+/* У кнопки «свернуть / развернуть меню» подсказка не нужна, а выключить её пропом нельзя. */
+body:has([data-state$="-open"]:is([aria-label="Свернуть меню"], [aria-label="Развернуть меню"])) [role="tooltip"][data-side] {
+  display: none;
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* Скроллбары скрыты во всём приложении, прокрутка колесом, тачпадом и клавиатурой остаётся. */
+* {
+  scrollbar-width: none;
 }
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+*::-webkit-scrollbar {
+  display: none;
+}
+/* Пустая плитка в сетке картинок того же размера, что и превью. FileUpload в components/ui не правим. */
+[data-image-tile] button[aria-describedby] {
+  aspect-ratio: 16 / 9;
+  padding-block: 0;
 }

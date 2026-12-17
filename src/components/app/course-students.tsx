@@ -1,0 +1,169 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { Check, Plus, Search, X } from "lucide-react";
+import { useState, useTransition } from "react";
+import { setEnrollment } from "@/app/[school]/admin/actions";
+import { DialogScroll } from "@/components/app/dialog-scroll";
+import { LinkButton } from "@/components/app/fields";
+import { StudentAvatar } from "@/components/app/student-avatar";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { IconButton } from "@/components/ui/icon-button";
+import { Input } from "@/components/ui/input";
+import { toast } from "@/components/ui/toast";
+
+export type CourseStudent = { id: string; name: string; email: string; note: string; enrolled: boolean; viaStream?: boolean };
+
+/** Ищем по имени, фамилии и email: каждое слово запроса должно где-то встретиться, порядок не важен. */
+function search(students: CourseStudent[], query: string) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return students.filter((student) => {
+    const text = `${student.name} ${student.email}`.toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+}
+
+function SearchField({ value, onChange, className }: { value: string; onChange: (value: string) => void; className?: string }) {
+  const t = useTranslations("CourseStudents");
+  return (
+    <Input
+      type="search"
+      className={className}
+      iconStart={<Search />}
+      clearable
+      aria-label={t("searchLabel")}
+      placeholder={t("searchPlaceholder")}
+      autoComplete="off"
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
+}
+
+function Row({
+  student,
+  surface = "bg-canvas",
+  children,
+}: {
+  student: CourseStudent;
+  /** bg-canvas внутри острова диалога, bg-island — прямо на странице. */
+  surface?: "bg-canvas" | "bg-island";
+  children: React.ReactNode;
+}) {
+  return (
+    <li className={`flex items-center gap-150 rounded-300 p-150 ${surface}`}>
+      <StudentAvatar name={student.name} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-body-m">{student.name}</span>
+        {student.note ? <span className="truncate text-body-s text-text-muted">{student.note}</span> : null}
+      </span>
+      {children}
+    </li>
+  );
+}
+
+/** В курсе — только те, кому он открыт; добавляют из диалога со всеми студентами школы. */
+export function CourseStudents({ slug, courseId, students }: { slug: string; courseId: string; students: CourseStudent[] }) {
+  const t = useTranslations("CourseStudents");
+  const [pending, start] = useTransition();
+  const [busy, setBusy] = useState<string>();
+  const [query, setQuery] = useState("");
+  const enrolled = students.filter((student) => student.enrolled);
+  const [dialogQuery, setDialogQuery] = useState("");
+  const found = search(enrolled, query);
+  const candidates = search(students, dialogQuery);
+
+  function change(userId: string, on: boolean) {
+    setBusy(userId);
+    start(async () => {
+      const result = await setEnrollment(slug, userId, courseId, on);
+      if (result?.error) toast({ title: result.error, variant: "error" });
+      else if (result?.message) toast({ title: result.message, variant: "success" });
+    });
+  }
+
+  return (
+    <div className="flex flex-col gap-150">
+      <div className="flex items-center gap-100">
+        {/* Поле лежит прямо на странице: bg-canvas слился бы с фоном. */}
+        <SearchField className="bg-island" value={query} onChange={setQuery} />
+        <Dialog onOpenChange={(open) => !open && setDialogQuery("")}>
+          <DialogTrigger asChild>
+            <IconButton variant="primary" label={t("addToCourse")} icon={<Plus />} tooltip={false} />
+          </DialogTrigger>
+          <DialogContent aria-describedby={undefined}>
+            <DialogHeader>
+              <DialogTitle>{t("addTitle")}</DialogTitle>
+            </DialogHeader>
+            <DialogScroll>
+              <div className="flex flex-col gap-150">
+                {students.length ? (
+                  <>
+                    <SearchField value={dialogQuery} onChange={setDialogQuery} />
+                    {candidates.length ? (
+                      <ul className="flex flex-col gap-100">
+                        {candidates.map((student) => (
+                          <Row key={student.id} student={student}>
+                            {student.enrolled ? (
+                              <span className="flex size-500 shrink-0 items-center justify-center rounded-200 bg-success-subtle text-success">
+                                <Check aria-hidden="true" className="size-250" />
+                                <span className="sr-only">{t("already")}</span>
+                              </span>
+                            ) : (
+                              <IconButton
+                                variant="secondary"
+                                label={t("add", { name: student.name })}
+                                icon={<Plus />}
+                                tooltip={false}
+                                loading={pending && busy === student.id}
+                                onClick={() => change(student.id, true)}
+                              />
+                            )}
+                          </Row>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p role="status" className="text-body-m text-text-muted">
+                        {t("notFound")}
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <p className="text-body-m text-text-muted">{t("noStudents")}</p>
+                    <div>
+                      <LinkButton href={`/${slug}/admin/students`} direction="forward">
+                        {t("toStudents")}
+                      </LinkButton>
+                    </div>
+                  </>
+                )}
+              </div>
+            </DialogScroll>
+          </DialogContent>
+        </Dialog>
+      </div>
+      {found.length ? (
+        <ul className="flex flex-col gap-100">
+          {found.map((student) => (
+            <Row key={student.id} student={student} surface="bg-island">
+              {/* Доступ через поток здесь не снять: им управляют на странице потока. */}
+              {student.viaStream ? null : (
+                <IconButton
+                  label={t("remove", { name: student.name })}
+                  icon={<X />}
+                  loading={pending && busy === student.id}
+                  onClick={() => change(student.id, false)}
+                />
+              )}
+            </Row>
+          ))}
+        </ul>
+      ) : (
+        <p role="status" className="text-body-m text-text-muted">
+          {enrolled.length ? t("notFound") : t("empty")}
+        </p>
+      )}
+    </div>
+  );
+}

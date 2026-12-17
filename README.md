@@ -1,36 +1,119 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# uschool
 
-## Getting Started
+Мультитенантная LMS: каждая школа живёт по адресу `/:schoolname`.
 
-First, run the development server:
+## Стек и почему он
+
+- **Next.js 16 (App Router) + React 19 + TypeScript.** Тенант и курс лежат в пути, а это прямо ложится на файловую маршрутизацию (`app/[school]/…`). Страницы рендерятся на сервере с сессией из cookie: проверка доступа и редиректы происходят до отдачи HTML, без мигания чужого контента. Серверные действия заменяют отдельный API-слой.
+- **Nuxt** решил бы те же задачи, но дизайн-система Iminovart поставляется только под React + Tailwind v4. **Flutter Web** не даёт SSR и плохо дружит с YouTube-iframe и обычными ссылками.
+- **Supabase:** Postgres + RLS, Auth, Storage, две Edge Functions.
+- **Дизайн:** Iminovart, установлен по https://iminov.art/docs/install. Плеер: Plyr.
+
+## Маршруты
+
+| Адрес | Кто | Что |
+|---|---|---|
+| `/:school/login` | все | вход, «Забыли пароль?» |
+| `/:school/courses` | участник | баннер школы и назначенные опубликованные курсы |
+| `/:school/courses/:courseId` | с доступом | модули и уроки |
+| `/:school/lessons/:lessonId` | с доступом | плеер, описание, задания, файлы |
+| `/:school/admin` | админ | профиль школы |
+| `/:school/admin/courses`, `…/courses/:id`, `…/lessons/:id` | админ | контент и публикация |
+| `/:school/admin/students`, `…/students/:id` | админ | студенты и доступы |
+
+Прямая ссылка на курс или урок без сессии ведёт на вход и после него возвращает обратно.
+
+## Как устроен доступ
+
+- Студент видит курс, только если: активный участник школы, курс опубликован, курс ему назначен (`course_enrollments`).
+- У каждой таблицы контента есть `school_id` и составные внешние ключи: связать строки разных школ нельзя.
+- Источник видео лежит в отдельной таблице `lesson_videos`, которую студент читать не может. Плеер получает его через функцию `lesson-media` по нажатию «Смотреть урок».
+- Приватные бакеты читает только админ школы. Студенту ссылку подписывает `lesson-media` (файлы на 1 минуту, видео на 3 часа), поэтому долгоживущую ссылку он сам выпустить не может.
+- Регистрация в Auth выключена. Аккаунты создают функции `manage-students` (админ, начальный пароль школы) и `account` (регистрация по коду потока). Существующий аккаунт только привязывается к школе, пароль не меняется. Сбросить пароль админ может лишь аккаунту, который создала его школа и который не состоит в других.
+
+## Запуск в своём проекте Supabase
+
+```bash
+npm install
+```
+
+```bash
+supabase link --project-ref <ref>
+```
+
+```bash
+supabase db push
+```
+
+```bash
+supabase config push
+```
+
+```bash
+supabase functions deploy manage-students account lesson-media billing
+supabase functions deploy kaspi-webhook --no-verify-jwt
+```
+
+```bash
+supabase secrets set SITE_URL=https://uschool.app
+```
+
+Перед `config push` замените в `supabase/config.jsonc` `site_url` и `additional_redirect_urls` на боевой домен: команда переносит настройки в облачный проект. Убедитесь в панели, что регистрация выключена.
+
+**Письма.** Приглашения и восстановление пароля по умолчанию выключены. Чтобы включить: подключите свой SMTP в панели Supabase, раскомментируйте `auth.email.template` в `config.jsonc`, выполните `supabase config push` и задайте `NEXT_PUBLIC_EMAIL_ENABLED=true`.
+
+Скопируйте `.env.example` в `.env.local` и заполните. Первую школу и администратора заводит владелец платформы (ключ `service_role` кладётся в `.env.admin` и никуда не коммитится):
+
+```bash
+node --env-file=.env.admin scripts/create-school.mjs alpha "Школа Альфа" admin@example.com
+```
+
+Если папка уже привязана через `supabase link`, файл с ключом не нужен:
+
+```bash
+./scripts/create-school.sh alpha 'Школа Альфа' admin@example.com
+```
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Панель платформы (/super)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Применить миграции `20270104000000_platform_admin` и `20270105000000_school_block`.
+2. После миграций задеплоить функции `platform`, `account` и `manage-students`: `supabase functions deploy <имя>`.
+3. Выкатить приложение.
+4. Назначить себя: `./scripts/create-super.sh <email>` (лучше отдельный email, не из школ).
+5. Войти на `/super` и сменить временный пароль. Второго фактора нет: аккаунт защищён только паролем, поэтому пароль нужен длинный и нигде больше не используемый.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Проверки
 
-## Learn More
+```bash
+npm run lint
+```
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm run build
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+PGBIN=/opt/homebrew/opt/postgresql@15/bin ./scripts/test-rls.sh
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Последняя поднимает временный PostgreSQL (без Docker), применяет миграцию и проверяет изоляцию школ.
 
-## Deploy on Vercel
+## Видео и пределы защиты
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- Контекстное меню, горячие клавиши, щит над плеером и скрытие ID до запуска останавливают только обычного пользователя. После запуска ID YouTube виден в DevTools, а unlisted-видео откроется любому по ссылке.
+- YouTube больше не учитывает `modestbranding`, а `rel=0` лишь ограничивает рекомендации тем же каналом. Название и логотип могут быть видны; щит не даёт по ним кликнуть.
+- Водяной знак не мешает записать экран, но позволяет найти аккаунт. Это HTML-слой: технически подкованный зритель может его удалить.
+- Ценные материалы загружайте файлом или отдавайте через CDN с DRM.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+**Внешний CDN.** Для одного урока выберите «Внешний CDN» и вставьте ссылку на MP4/WebM. Чтобы все загруженные видео отдавались через CDN, задайте секреты `VIDEO_CDN_BASE_URL` и `VIDEO_CDN_SIGNING_KEY`; CDN должен брать файлы из бакета `lesson-videos` и проверять `token = HMAC-SHA256(key, "путь\nexpires")`.
+
+**Лимиты загрузки.** Сейчас 50 МБ на файл (общий лимит Storage на бесплатном тарифе). На платном тарифе поднимите `storage.file_size_limit` в `config.jsonc` и лимит в `src/components/app/uploads.tsx`; сам бакет видео уже настроен на 500 МБ. Загрузка обычная, не возобновляемая: для больших файлов стоит добавить TUS.
+
+## Замечания по дизайн-системе
+
+- Файлы `src/components/ui` не редактируются. Для них в `eslint.config.mjs` отключены четыре правила Next.js/React, которые компоненты из registry не проходят; правила Iminovart действуют.
+- `FormField`, `Button asChild` и `Breadcrumb linkComponent` нельзя собирать прямо в серверном компоненте — используйте обёртки из `src/components/app/fields.tsx` и `crumbs.tsx`.

@@ -1,0 +1,7 @@
+/* Слово под пальцем или курсором: смещение приходит переменными, под ним должна находиться цель. */
+[data-tile-drag] {
+  position: relative;
+  z-index: 20;
+  translate: var(--drag-x) var(--drag-y);
+  pointer-events: none;
+}

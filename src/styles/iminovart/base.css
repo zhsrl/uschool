@@ -1,0 +1,41 @@
+/* Сгенерировано @iminovart/tokens из tokens/*.json — не редактировать вручную. */
+@layer base {
+  :root {
+    accent-color: var(--iv-color-accent);
+  }
+
+  body {
+    background-color: var(--iv-color-canvas);
+    color: var(--iv-color-text);
+    font-family: var(--iv-font-family-sans);
+    font-size: var(--iv-text-body-m-size);
+    line-height: var(--iv-text-body-m-line-height);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--iv-color-accent-text);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--iv-color-accent-subtle);
+    color: var(--iv-color-text);
+  }
+
+  h1, h2, h3, h4 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

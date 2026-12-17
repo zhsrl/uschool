@@ -1,0 +1,60 @@
+[data-player-stage] {
+  position: relative;
+  --plyr-color-main: var(--color-accent);
+}
+
+[data-player-stage]:fullscreen,
+[data-player-stage].plyr--fullscreen-fallback {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+[data-player-stage] .plyr {
+  width: 100%;
+}
+
+/* Прозрачный щит над видео: клики не доходят до ссылок и логотипа YouTube. Ниже панели управления (z 3). */
+[data-player-shield] {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+[data-watermark] {
+  position: absolute;
+  left: var(--wm-x);
+  top: var(--wm-y);
+  transform: translate(calc(-1 * var(--wm-x)), calc(-1 * var(--wm-y)));
+  z-index: 20;
+  max-width: 90%;
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--color-on-accent);
+  background: var(--color-scrim);
+  padding: var(--spacing-050) var(--spacing-100);
+  border-radius: var(--radius-100);
+  opacity: 0.6;
+  transition:
+    left 2s ease,
+    top 2s ease,
+    transform 2s ease;
+}
+
+/*
+ * Прячем интерфейс YouTube без обрезки видео: iframe вдвое выше окна и сдвинут вверх.
+ * Само видео стоит по центру и видно целиком, а заголовок канала (верх iframe)
+ * и логотип (низ iframe) оказываются за границей окна.
+ */
+[data-player-stage] .plyr--youtube .plyr__video-wrapper {
+  overflow: hidden;
+}
+
+[data-player-stage] .plyr--youtube .plyr__video-embed iframe {
+  top: -50%;
+  height: 200%;
+}

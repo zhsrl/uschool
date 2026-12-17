@@ -1,0 +1,10 @@
+/* «Скачать PDF»: книжный лист с полями. Имя страницы перебивает альбомный @page сертификата. */
+@page agreement {
+  size: A4 portrait;
+  margin: 18mm;
+}
+@media print {
+  [data-agreement] {
+    page: agreement;
+  }
+}
