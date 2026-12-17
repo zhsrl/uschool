@@ -63,9 +63,10 @@ export function SecurePlayer({ load, viewer, title, poster, onProgress, autoStar
     let player: Plyr | undefined;
     let cancelled = false;
 
-    // Телефоны и планшеты (касание без наведения): родной плеер устройства. Свой полный экран
-    // и поворот у него работают надёжно, а Plyr на iOS/Android с этим не справляется.
-    if (window.matchMedia("(pointer: coarse) and (hover: none)").matches) {
+    // YouTube на телефонах и планшетах (касание без наведения): собственный плеер YouTube.
+    // Его полный экран и поворот работают надёжно, а из Plyr открыть полный экран iframe на iOS нельзя.
+    // Файловые видео везде идут через Plyr: на iOS его кнопка открывает нативный полный экран.
+    if (source.provider === "youtube" && window.matchMedia("(pointer: coarse) and (hover: none)").matches) {
       // Позицию шлём раз в 15 секунд, на паузе и в конце.
       let sent = 0;
       const save = (position: number, duration: number, force: boolean) => {
@@ -75,7 +76,7 @@ export function SecurePlayer({ load, viewer, title, poster, onProgress, autoStar
         report.current?.({ position, duration })?.catch(() => {});
       };
 
-      if (source.provider === "youtube") {
+      {
         const frame = document.createElement("iframe");
         const params = new URLSearchParams({ playsinline: "1", rel: "0", modestbranding: "1", enablejsapi: "1", origin: window.location.origin });
         frame.src = `https://www.youtube-nocookie.com/embed/${source.youtubeId}?${params}`;
@@ -103,23 +104,6 @@ export function SecurePlayer({ load, viewer, title, poster, onProgress, autoStar
           host.replaceChildren();
         };
       }
-
-      const video = document.createElement("video");
-      video.src = source.url;
-      video.controls = true;
-      video.playsInline = true;
-      video.setAttribute("controlslist", "nodownload noremoteplayback");
-      video.setAttribute("disablepictureinpicture", "");
-      video.style.cssText = "width:100%;aspect-ratio:16/9;display:block;background:black";
-      video.onerror = () => setError(t("playFailed"));
-      video.ontimeupdate = () => save(video.currentTime, video.duration, false);
-      video.onpause = () => save(video.currentTime, video.duration, true);
-      video.onended = () => save(video.currentTime, video.duration, true);
-      host.appendChild(video);
-      return () => {
-        video.pause();
-        host.replaceChildren();
-      };
     }
 
     // Элемент плеера создаём здесь, а не в разметке: ID/ссылка появляются только после запуска.
