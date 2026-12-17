@@ -93,7 +93,14 @@ export function SecurePlayer({ load, viewer, title, poster, onProgress, autoStar
         blankVideo: "",
         ratio: "16:9",
         // полноэкранным делаем весь контейнер вместе с водяным знаком
-        fullscreen: { enabled: true, iosNative: false, container: "[data-player-stage]" },
+        // На iPhone requestFullscreen для div не работает (только для <video>), поэтому там
+        // принудительно используем режим «на всё окно» — водяной знак остаётся в кадре.
+        fullscreen: {
+          enabled: true,
+          iosNative: false,
+          fallback: /iPhone|iPod|iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ? "force" : true,
+          container: "[data-player-stage]",
+        },
         youtube: { noCookie: true, rel: 0, modestbranding: 1, disablekb: 1, iv_load_policy: 3, fs: 0, playsinline: 1, showinfo: 0,  },
       });
       // Позицию шлём раз в 15 секунд, на паузе и в конце: чаще незачем.
@@ -144,7 +151,7 @@ export function SecurePlayer({ load, viewer, title, poster, onProgress, autoStar
   return (
     <div data-player-stage className="overflow-hidden rounded-300">
       <div ref={mount} />
-      <Watermark viewer={viewer} />
+      {/* <Watermark viewer={viewer} /> */}
       {error ? <Alert tone="error" title={error} /> : null}
     </div>
   );

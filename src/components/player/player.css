@@ -58,3 +58,11 @@
   top: -50%;
   height: 200%;
 }
+
+/* Режим «на всё окно» (iOS): поверх всего, с учётом выреза экрана. */
+[data-player-stage].plyr--fullscreen-fallback {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  border-radius: 0;
+}
