@@ -66,3 +66,8 @@
   z-index: 2147483000;
   border-radius: 0;
 }
+
+/* Родной плеер YouTube на весь экран — поверх всего. */
+[data-native-youtube] {
+  z-index: 2147483000;
+}

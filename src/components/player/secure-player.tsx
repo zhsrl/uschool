@@ -3,10 +3,11 @@
 import { useTranslations } from "next-intl";
 import "plyr/dist/plyr.css";
 import "./player.css";
-import { Play } from "lucide-react";
+import { Play, X } from "lucide-react";
 import Image from "next/image";
 import type Plyr from "plyr";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { Playback } from "@/lib/types";
@@ -29,6 +30,9 @@ export function SecurePlayer({ load, viewer, title, poster, onProgress, autoStar
   const [source, setSource] = useState<Playback>();
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(Boolean(autoStart));
+  // Секунда, с которой открыт родной плеер YouTube на весь экран (телефоны и планшеты); пусто — закрыт.
+  const [nativeAt, setNativeAt] = useState<number>();
+  const plyr = useRef<Plyr>(undefined);
   // Через ref: новая функция на каждом рендере не должна пересоздавать плеер.
   const report = useRef(onProgress);
   useEffect(() => {
@@ -62,49 +66,7 @@ export function SecurePlayer({ load, viewer, title, poster, onProgress, autoStar
     if (!source || !host) return;
     let player: Plyr | undefined;
     let cancelled = false;
-
-    // YouTube на телефонах и планшетах (касание без наведения): собственный плеер YouTube.
-    // Его полный экран и поворот работают надёжно, а из Plyr открыть полный экран iframe на iOS нельзя.
-    // Файловые видео везде идут через Plyr: на iOS его кнопка открывает нативный полный экран.
-    if (source.provider === "youtube" && window.matchMedia("(pointer: coarse) and (hover: none)").matches) {
-      // Позицию шлём раз в 15 секунд, на паузе и в конце.
-      let sent = 0;
-      const save = (position: number, duration: number, force: boolean) => {
-        if (!duration || !position) return;
-        if (!force && Date.now() - sent < 15_000) return;
-        sent = Date.now();
-        report.current?.({ position, duration })?.catch(() => {});
-      };
-
-      {
-        const frame = document.createElement("iframe");
-        const params = new URLSearchParams({ playsinline: "1", rel: "0", modestbranding: "1", enablejsapi: "1", origin: window.location.origin });
-        frame.src = `https://www.youtube-nocookie.com/embed/${source.youtubeId}?${params}`;
-        frame.title = title;
-        frame.allow = "autoplay; fullscreen; encrypted-media";
-        frame.allowFullscreen = true;
-        frame.style.cssText = "width:100%;aspect-ratio:16/9;border:0;display:block";
-        // Позицию YouTube сообщает сам через postMessage, отдельная библиотека не нужна.
-        const onMessage = (event: MessageEvent) => {
-          if (event.source !== frame.contentWindow || typeof event.data !== "string") return;
-          try {
-            const data = JSON.parse(event.data) as { event?: string; info?: { currentTime?: number; duration?: number; playerState?: number } };
-            if (data.event !== "infoDelivery" || !data.info) return;
-            const { currentTime = 0, duration = 0, playerState } = data.info;
-            save(currentTime, duration, playerState === 2 || playerState === 0);
-          } catch {
-            // не наше сообщение
-          }
-        };
-        window.addEventListener("message", onMessage);
-        frame.onload = () => frame.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*");
-        host.appendChild(frame);
-        return () => {
-          window.removeEventListener("message", onMessage);
-          host.replaceChildren();
-        };
-      }
-    }
+    let stopIntercept: (() => void) | undefined;
 
     // Элемент плеера создаём здесь, а не в разметке: ID/ссылка появляются только после запуска.
     let media: HTMLElement;
@@ -169,12 +131,27 @@ export function SecurePlayer({ load, viewer, title, poster, onProgress, autoStar
           wrapper.appendChild(shield);
         }
         host.querySelector("iframe")?.setAttribute("tabindex", "-1");
+        plyr.current = player;
+        // YouTube на телефоне/планшете: кнопка «На весь экран» открывает родной плеер YouTube.
+        if (source.provider === "youtube" && window.matchMedia("(pointer: coarse) and (hover: none)").matches) {
+          const onClick = (event: Event) => {
+            if (!(event.target as Element).closest('[data-plyr="fullscreen"]')) return;
+            event.preventDefault();
+            event.stopPropagation();
+            player?.pause();
+            setNativeAt(Math.floor(player?.currentTime ?? 0));
+          };
+          host.addEventListener("click", onClick, true);
+          stopIntercept = () => host.removeEventListener("click", onClick, true);
+        }
         Promise.resolve(player?.play()).catch(() => {});
       });
     });
 
     return () => {
       cancelled = true;
+      stopIntercept?.();
+      plyr.current = undefined;
       player?.destroy();
       host.replaceChildren();
     };
@@ -199,6 +176,65 @@ export function SecurePlayer({ load, viewer, title, poster, onProgress, autoStar
       <div ref={mount} />
       {/* <Watermark viewer={viewer} /> */}
       {error ? <Alert tone="error" title={error} /> : null}
+      {nativeAt !== undefined && source.provider === "youtube"
+        ? createPortal(
+            <NativeYoutube
+              youtubeId={source.youtubeId}
+              start={nativeAt}
+              title={title}
+              closeLabel={t("exitFullscreen")}
+              onClose={(position) => {
+                setNativeAt(undefined);
+                const player = plyr.current;
+                if (player) {
+                  player.currentTime = position;
+                  Promise.resolve(player.play()).catch(() => {});
+                }
+              }}
+            />,
+            document.body,
+          )
+        : null}
+    </div>
+  );
+}
+
+/** Родной плеер YouTube на весь экран: открывается с места, где остановился Plyr, и отдаёт позицию при закрытии. */
+function NativeYoutube({ youtubeId, start, title, closeLabel, onClose }: { youtubeId: string; start: number; title: string; closeLabel: string; onClose: (position: number) => void }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const last = useRef(start);
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== frame.current?.contentWindow || typeof event.data !== "string") return;
+      try {
+        const data = JSON.parse(event.data) as { event?: string; info?: { currentTime?: number } };
+        if (data.event === "infoDelivery" && typeof data.info?.currentTime === "number") last.current = data.info.currentTime;
+      } catch {
+        // не наше сообщение
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+
+  const params = new URLSearchParams({ start: String(start), autoplay: "1", playsinline: "1", rel: "0", modestbranding: "1", enablejsapi: "1", origin: window.location.origin });
+  return (
+    <div data-native-youtube className="fixed inset-0 flex h-dvh flex-col bg-sunken">
+      <div className="p-100">
+        <Button iconStart={<X />} onClick={() => onClose(last.current)}>
+          {closeLabel}
+        </Button>
+      </div>
+      <iframe
+        ref={frame}
+        title={title}
+        src={`https://www.youtube-nocookie.com/embed/${youtubeId}?${params}`}
+        allow="autoplay; fullscreen; encrypted-media"
+        allowFullScreen
+        className="w-full flex-1 border-0"
+        onLoad={() => frame.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*")}
+      />
     </div>
   );
 }

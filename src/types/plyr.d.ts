@@ -19,7 +19,8 @@ declare module "plyr" {
   export default class Plyr {
     constructor(target: HTMLElement, options?: Options);
     readonly duration: number;
-    readonly currentTime: number;
+    currentTime: number;
+    pause(): void;
     play(): Promise<void> | void;
     togglePlay(toggle?: boolean): boolean;
     on(event: string, callback: (event: unknown) => void): void;
