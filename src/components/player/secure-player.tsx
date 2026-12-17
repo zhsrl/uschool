@@ -99,7 +99,8 @@ export function SecurePlayer({ load, viewer, title, poster, onProgress, autoStar
         // режиме не виден: это ограничение iOS.
         fullscreen: {
           enabled: true,
-          iosNative: isIos,
+          // У YouTube на iOS Plyr прячет кнопку, если iosNative включён
+          iosNative: isIos && source.provider !== "youtube",
           fallback: isIos ? "force" : true,
           container: "[data-player-stage]",
         },
