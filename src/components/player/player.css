@@ -71,3 +71,13 @@
 [data-native-youtube] {
   z-index: 2147483000;
 }
+
+/* Сдвигаем iframe вверх: верхняя панель YouTube скрыта, нижние кнопки управления на месте. */
+[data-native-youtube-frame] {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  top: -5rem;
+  width: 100%;
+  height: calc(100% + 5rem);
+}

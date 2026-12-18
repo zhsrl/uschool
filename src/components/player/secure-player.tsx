@@ -226,15 +226,19 @@ function NativeYoutube({ youtubeId, start, title, closeLabel, onClose }: { youtu
           {closeLabel}
         </Button>
       </div>
-      <iframe
-        ref={frame}
-        title={title}
-        src={`https://www.youtube-nocookie.com/embed/${youtubeId}?${params}`}
-        allow="autoplay; fullscreen; encrypted-media"
-        allowFullScreen
-        className="w-full flex-1 border-0"
-        onLoad={() => frame.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*")}
-      />
+      {/* Верх iframe (заголовок, «Копировать ссылку», «Поделиться») уходит за границу слоя. */}
+      <div className="relative flex-1 overflow-hidden">
+        <iframe
+          ref={frame}
+          data-native-youtube-frame
+          title={title}
+          src={`https://www.youtube-nocookie.com/embed/${youtubeId}?${params}`}
+          allow="autoplay; fullscreen; encrypted-media"
+          allowFullScreen
+          className="border-0"
+          onLoad={() => frame.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*")}
+        />
+      </div>
     </div>
   );
 }
