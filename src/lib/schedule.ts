@@ -38,3 +38,18 @@ export function lessonStatus(lesson: { is_published?: boolean; available_from?: 
   if (lesson.available_from && new Date(lesson.available_from) > new Date()) return { key: "opens" as const, at: lesson.available_from };
   return null;
 }
+
+/** Конец выбранного дня («2027-03-12») в часовом поясе школы: доступ действует весь этот день. */
+export const endOfDay = (date: string) => toInstant(date, "23:59");
+
+/** Прибавляет месяцы по календарю школы: от 31 января «+1 месяц» — конец февраля, а не март. */
+export function addSchoolMonths(from: Date, months: number) {
+  const { date, time } = toFields(from.toISOString());
+  const [year, month, day] = date.split("-").map(Number);
+  const index = month - 1 + months;
+  const targetYear = year + Math.floor(index / 12);
+  const targetMonth = ((index % 12) + 12) % 12;
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return toInstant(`${targetYear}-${pad(targetMonth + 1)}-${pad(Math.min(day, lastDay))}`, time);
+}

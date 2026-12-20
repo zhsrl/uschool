@@ -19,8 +19,8 @@ insert into public.courses (id, school_id, title, is_published, sort_order) valu
   ('c0000000-0000-0000-0000-000000000004', 'bbbbbbbb-0000-0000-0000-000000000000', 'Курс школы Бета', true, 1);
 insert into public.modules (id, school_id, course_id, title, description, sort_order)
   select ('d' || substr(id::text, 2))::uuid, school_id, id, 'Введение', 'Первые шаги', 1 from public.courses;
-insert into public.lessons (id, school_id, module_id, title, description, assignment, video_type, video_provider, sort_order)
-  select ('e' || substr(id::text, 2))::uuid, school_id, id, 'Первый урок', 'Что такое композиция.', 'Соберите мудборд.', 'url', 'youtube', 1
+insert into public.lessons (id, school_id, module_id, title, description, assignment, video_provider, sort_order)
+  select ('e' || substr(id::text, 2))::uuid, school_id, id, 'Первый урок', 'Что такое композиция.', 'Соберите мудборд.', 'youtube', 1
   from public.modules;
 insert into public.lesson_videos (lesson_id, school_id, video_url)
   select id, school_id, 'https://youtu.be/aqz-KE-bpKQ' from public.lessons;

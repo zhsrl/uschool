@@ -1,22 +1,10 @@
 import { currentUser, type Deps, json, UUID } from "../_shared/http.ts";
 import { youtubeId } from "../_shared/youtube.ts";
 
-const VIDEO_TTL = 3 * 60 * 60; // плеер догружает файл по частям, ссылка должна пережить просмотр
 const FILE_TTL = 60;
 
-// Подпись для внешнего CDN: HMAC-SHA256 от "путь\nсрок". CDN должен проверять token и expires.
-async function cdnUrl(base: string, key: string, path: string): Promise<string> {
-  const expires = Math.floor(Date.now() / 1000) + VIDEO_TTL;
-  const encoder = new TextEncoder();
-  const cryptoKey = await crypto.subtle.importKey("raw", encoder.encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const signature = await crypto.subtle.sign("HMAC", cryptoKey, encoder.encode(`${path}\n${expires}`));
-  const token = [...new Uint8Array(signature)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  const encoded = path.split("/").map(encodeURIComponent).join("/");
-  return `${base.replace(/\/$/, "")}/${encoded}?expires=${expires}&token=${token}`;
-}
-
 export async function lessonMedia(body: Record<string, unknown>, deps: Deps): Promise<Response> {
-  const { userClient, adminClient, env } = deps;
+  const { userClient, adminClient } = deps;
   if (!(await currentUser(deps))) return json({ error: "Требуется вход" }, 401);
   const id = typeof body.id === "string" && UUID.test(body.id) ? body.id : null;
   if (!id) return json({ error: "Некорректный запрос" }, 400);
@@ -37,7 +25,7 @@ export async function lessonMedia(body: Record<string, unknown>, deps: Deps): Pr
     if (!lesson) return json({ error: "Урок недоступен" }, 404);
     const { data: source } = await adminClient
       .from("lesson_videos")
-      .select("video_url, video_storage_path")
+      .select("video_url, kinescope_video_id, kinescope_embed_url, kinescope_status")
       .eq("lesson_id", id)
       .maybeSingle();
     if (!source) return json({ error: "В уроке пока нет видео" }, 404);
@@ -46,14 +34,12 @@ export async function lessonMedia(body: Record<string, unknown>, deps: Deps): Pr
       const videoId = youtubeId(source.video_url ?? "");
       return videoId ? json({ provider: "youtube", youtubeId: videoId }) : json({ error: "Некорректная ссылка YouTube" }, 422);
     }
-    if (lesson.video_provider === "external") return json({ provider: "file", url: source.video_url });
-
-    const base = env("VIDEO_CDN_BASE_URL");
-    const key = env("VIDEO_CDN_SIGNING_KEY");
-    if (base && key) return json({ provider: "file", url: await cdnUrl(base, key, source.video_storage_path) });
-    const { data, error } = await adminClient.storage.from("lesson-videos").createSignedUrl(source.video_storage_path, VIDEO_TTL);
-    if (error) return json({ error: "Видео не найдено в хранилище" }, 404);
-    return json({ provider: "file", url: data.signedUrl });
+    if (lesson.video_provider === "kinescope") {
+      if (source.kinescope_status === "error") return json({ error: "Видео не удалось обработать. Загрузите его заново." }, 422);
+      if (source.kinescope_status !== "ready") return json({ error: "Видео ещё обрабатывается. Попробуйте через несколько минут." }, 409);
+      if (!source.kinescope_embed_url) return json({ error: "Видео пока недоступно" }, 409);
+      return json({ provider: "kinescope", embedUrl: source.kinescope_embed_url });
+    }
   }
 
   return json({ error: "Некорректный запрос" }, 400);

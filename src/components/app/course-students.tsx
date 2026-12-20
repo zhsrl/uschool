@@ -1,9 +1,11 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Check, Plus, Search, X } from "lucide-react";
+import { Check, Plus, Search } from "lucide-react";
 import { useState, useTransition } from "react";
-import { setEnrollment } from "@/app/[school]/admin/actions";
+import { grantAccess } from "@/app/[school]/admin/actions";
+import { AccessSource } from "@/components/app/access-source";
+import { AccessTermPicker, FOREVER } from "@/components/app/access-term";
 import { DialogScroll } from "@/components/app/dialog-scroll";
 import { LinkButton } from "@/components/app/fields";
 import { StudentAvatar } from "@/components/app/student-avatar";
@@ -11,8 +13,18 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
+import { accessState, type AccessRow, type AccessTerm } from "@/lib/access";
 
-export type CourseStudent = { id: string; name: string; email: string; note: string; enrolled: boolean; viaStream?: boolean };
+export type CourseStudent = {
+  id: string;
+  name: string;
+  email: string;
+  note: string;
+  /** Личное назначение курса: срок и отзыв; null — лично не выдавали. */
+  personal: AccessRow | null;
+  /** Потоки студента, открывающие этот курс, и его срок в каждом. */
+  streams: { id: string; name: string; row: AccessRow }[];
+};
 
 /** Ищем по имени, фамилии и email: каждое слово запроса должно где-то встретиться, порядок не важен. */
 function search(students: CourseStudent[], query: string) {
@@ -68,15 +80,16 @@ export function CourseStudents({ slug, courseId, students }: { slug: string; cou
   const [pending, start] = useTransition();
   const [busy, setBusy] = useState<string>();
   const [query, setQuery] = useState("");
-  const enrolled = students.filter((student) => student.enrolled);
+  const [term, setTerm] = useState<AccessTerm>(FOREVER);
+  const enrolled = students.filter((student) => student.personal || student.streams.length);
   const [dialogQuery, setDialogQuery] = useState("");
   const found = search(enrolled, query);
   const candidates = search(students, dialogQuery);
 
-  function change(userId: string, on: boolean) {
+  function add(userId: string) {
     setBusy(userId);
     start(async () => {
-      const result = await setEnrollment(slug, userId, courseId, on);
+      const result = await grantAccess(slug, userId, { courseId }, term);
       if (result?.error) toast({ title: result.error, variant: "error" });
       else if (result?.message) toast({ title: result.message, variant: "success" });
     });
@@ -87,7 +100,12 @@ export function CourseStudents({ slug, courseId, students }: { slug: string; cou
       <div className="flex items-center gap-100">
         {/* Поле лежит прямо на странице: bg-canvas слился бы с фоном. */}
         <SearchField className="bg-island" value={query} onChange={setQuery} />
-        <Dialog onOpenChange={(open) => !open && setDialogQuery("")}>
+        <Dialog
+          onOpenChange={(open) => {
+            if (open) setTerm(FOREVER);
+            else setDialogQuery("");
+          }}
+        >
           <DialogTrigger asChild>
             <IconButton variant="primary" label={t("addToCourse")} icon={<Plus />} tooltip={false} />
           </DialogTrigger>
@@ -99,12 +117,13 @@ export function CourseStudents({ slug, courseId, students }: { slug: string; cou
               <div className="flex flex-col gap-150">
                 {students.length ? (
                   <>
+                    <AccessTermPicker value={term} onChange={setTerm} />
                     <SearchField value={dialogQuery} onChange={setDialogQuery} />
                     {candidates.length ? (
                       <ul className="flex flex-col gap-100">
                         {candidates.map((student) => (
                           <Row key={student.id} student={student}>
-                            {student.enrolled ? (
+                            {student.personal && accessState(student.personal) !== "revoked" ? (
                               <span className="flex size-500 shrink-0 items-center justify-center rounded-200 bg-success-subtle text-success">
                                 <Check aria-hidden="true" className="size-250" />
                                 <span className="sr-only">{t("already")}</span>
@@ -116,7 +135,7 @@ export function CourseStudents({ slug, courseId, students }: { slug: string; cou
                                 icon={<Plus />}
                                 tooltip={false}
                                 loading={pending && busy === student.id}
-                                onClick={() => change(student.id, true)}
+                                onClick={() => add(student.id)}
                               />
                             )}
                           </Row>
@@ -147,15 +166,21 @@ export function CourseStudents({ slug, courseId, students }: { slug: string; cou
         <ul className="flex flex-col gap-100">
           {found.map((student) => (
             <Row key={student.id} student={student} surface="bg-island">
-              {/* Доступ через поток здесь не снять: им управляют на странице потока. */}
-              {student.viaStream ? null : (
-                <IconButton
-                  label={t("remove", { name: student.name })}
-                  icon={<X />}
-                  loading={pending && busy === student.id}
-                  onClick={() => change(student.id, false)}
-                />
-              )}
+              <span className="flex flex-col items-end gap-100">
+                {student.personal ? (
+                  <AccessSource slug={slug} userId={student.id} target={{ courseId }} title={t("personal")} row={student.personal} />
+                ) : null}
+                {student.streams.map((stream) => (
+                  <AccessSource
+                    key={stream.id}
+                    slug={slug}
+                    userId={student.id}
+                    target={{ streamId: stream.id }}
+                    title={t("stream", { name: stream.name })}
+                    row={stream.row}
+                  />
+                ))}
+              </span>
             </Row>
           ))}
         </ul>

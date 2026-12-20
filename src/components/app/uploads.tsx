@@ -8,13 +8,11 @@ import { FileUpload, type FileRejection } from "@/components/ui/file-upload";
 import { createClient } from "@/lib/supabase/client";
 import type { ActionResult } from "@/lib/types";
 
-type Bucket = "school-assets" | "lesson-files" | "lesson-videos";
+type Bucket = "school-assets" | "lesson-files";
 
-const LIMITS: Record<Bucket, { accept?: string; maxSize: number; hint: "hintImages" | "hintFiles" | "hintVideos" }> = {
+const LIMITS: Record<Bucket, { accept?: string; maxSize: number; hint: "hintImages" | "hintFiles" }> = {
   "school-assets": { accept: "image/jpeg,image/png,image/webp", maxSize: 5 * 1024 * 1024, hint: "hintImages" },
   "lesson-files": { maxSize: 50 * 1024 * 1024, hint: "hintFiles" },
-  // 50 МБ — общий лимит Storage на бесплатном тарифе; на платном поднимите здесь и в config.jsonc
-  "lesson-videos": { accept: "video/mp4,video/webm", maxSize: 50 * 1024 * 1024, hint: "hintVideos" },
 };
 
 // Ключ в Storage не принимает кириллицу и пробелы: имя для людей хранится отдельно.

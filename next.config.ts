@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
 const nextConfig: NextConfig = {
+  // Только для `next dev`: открыть сайт с телефона по адресу компьютера в домашней сети (192.168.x.x:3000).
+  // Без этого dev-сервер блокирует скрипты страницы для чужого адреса, и форма входа не работает.
+  allowedDevOrigins: ["192.168.*.*"],
   // Cache Components выключен намеренно: каждая страница зависит от сессии и RLS, кэшировать между
   // пользователями нечего, а случайный общий кэш в мультитенантной системе — это утечка.
   async headers() {

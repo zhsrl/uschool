@@ -12,9 +12,12 @@ import { ThemeSection } from "@/components/app/theme-switch";
 import { PageHeader } from "@/components/patterns/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { invoke } from "@/lib/functions";
 import { requireAdmin } from "@/lib/tenant";
-import type { PlanPayment, PlanUsage } from "@/lib/types";
-import { createPlanPayment, saveImage, saveInitialPassword, saveSchool, syncPlanPayments } from "./actions";
+import type { KinescopeSettings, PlanPayment, PlanUsage } from "@/lib/types";
+import { KinescopeKeysDialog } from "@/components/app/kinescope-keys";
+import { KinescopeSettingsForm } from "@/components/app/kinescope-settings";
+import { checkKinescope, createKinescopeWebhook, createPlanPayment, disconnectKinescope, listKinescopeProjects, revealKinescopeKey, saveImage, saveInitialPassword, saveKinescope, saveSchool, syncPlanPayments } from "./actions";
 
 type LogoKind = "logo" | "logo-light" | "logo-short" | "logo-short-light";
 
@@ -32,12 +35,14 @@ export default async function SchoolProfilePage({ params, searchParams }: PagePr
     .order("created_at", { ascending: false })
     .limit(5)
     .returns<PlanPayment[]>();
+  const kinescope = await invoke<KinescopeSettings>(supabase, "kinescope", { action: "get", schoolId: school.id });
   // Пока тариф не загрузился, логотип не запираем: решает всё равно база.
   const logoLocked = usage?.has_pro === false;
   const t = await getTranslations("School");
   const tPassword = await getTranslations("InitialPassword");
   const tCommon = await getTranslations("Common");
   const tPage = await getTranslations("SchoolPage");
+  const tKinescope = await getTranslations("Kinescope");
   // ?tab= — чтобы вернуться с другой страницы на ту же вкладку.
   const { tab } = await searchParams;
   const current = typeof tab === "string" && Object.hasOwn(TABS, tab) ? tab : "profile";
@@ -162,6 +167,24 @@ export default async function SchoolProfilePage({ params, searchParams }: PagePr
               />
               <SubmitButton>{tCommon("save")}</SubmitButton>
             </ActionForm>
+          </Section>
+          <Section
+            title={tKinescope("title")}
+            description={tKinescope("description")}
+            action={
+              "error" in kinescope ? null : (
+                <KinescopeKeysDialog save={saveKinescope.bind(null, slug)} reveal={revealKinescopeKey.bind(null, slug)} uploadHint={kinescope.uploadTokenHint} manageHint={kinescope.manageTokenHint} />
+              )
+            }
+          >
+            <KinescopeSettingsForm
+              settings={kinescope}
+              save={saveKinescope.bind(null, slug)}
+              check={checkKinescope.bind(null, slug)}
+              disconnect={disconnectKinescope.bind(null, slug)}
+              createWebhook={createKinescopeWebhook.bind(null, slug)}
+              listProjects={listKinescopeProjects.bind(null, slug)}
+            />
           </Section>
           <Link
             href={`/${slug}/set-password`}

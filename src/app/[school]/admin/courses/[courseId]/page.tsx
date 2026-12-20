@@ -76,14 +76,14 @@ export default async function AdminCoursePage({ params }: PageProps<"/[school]/a
       .eq("school_id", school.id)
       .eq("role", "student")
       .order("full_name"),
-    supabase.from("course_enrollments").select("user_id").eq("school_id", school.id).eq("course_id", course.id),
+    supabase.from("course_enrollments").select("user_id, expires_at, revoked_at").eq("school_id", school.id).eq("course_id", course.id),
   ]);
   const students = (memberships.data ?? []) as Membership[];
   const profiles = students.length
     ? ((await supabase.from("profiles").select("id, email").in("id", students.map((m) => m.user_id))).data ?? [])
     : [];
   const emails = new Map(profiles.map((p) => [p.id, p.email as string]));
-  const enrolled = new Set((enrollments.data ?? []).map((e) => e.user_id));
+  const personal = new Map((enrollments.data ?? []).map((e) => [e.user_id, { expires_at: e.expires_at, revoked_at: e.revoked_at }]));
 
   // Курс открыт и участникам потоков, в которых он есть.
   const linked = await supabase.from("stream_courses").select("stream_id").eq("school_id", school.id).eq("course_id", course.id);
@@ -91,14 +91,15 @@ export default async function AdminCoursePage({ params }: PageProps<"/[school]/a
   const [streamRows, memberRows] = streamIds.length
     ? await Promise.all([
         supabase.from("streams").select("id, name").eq("school_id", school.id).in("id", streamIds).order("created_at"),
-        supabase.from("stream_members").select("stream_id, user_id").eq("school_id", school.id).in("stream_id", streamIds),
+        supabase.from("stream_members").select("stream_id, user_id, expires_at, revoked_at").eq("school_id", school.id).in("stream_id", streamIds),
       ])
-    : [{ data: [] as { id: string; name: string }[] }, { data: [] as { stream_id: string; user_id: string }[] }];
+    : [{ data: [] as { id: string; name: string }[] }, { data: [] as { stream_id: string; user_id: string; expires_at: string | null; revoked_at: string | null }[] }];
   const viaStreams = (userId: string) =>
-    (streamRows.data ?? [])
-      .filter((stream) => (memberRows.data ?? []).some((row) => row.stream_id === stream.id && row.user_id === userId))
-      .map((stream) => stream.name);
-  const hasAccess = (userId: string) => enrolled.has(userId) || viaStreams(userId).length > 0;
+    (streamRows.data ?? []).flatMap((stream) => {
+      const row = (memberRows.data ?? []).find((member) => member.stream_id === stream.id && member.user_id === userId);
+      return row ? [{ id: stream.id, name: stream.name, row: { expires_at: row.expires_at, revoked_at: row.revoked_at } }] : [];
+    });
+  const hasAccess = (userId: string) => personal.has(userId) || viaStreams(userId).length > 0;
   const visible = lessons.filter((l) => !lessonStatus(l));
   const { data: progress } = visible.length
     ? await supabase
@@ -133,6 +134,16 @@ export default async function AdminCoursePage({ params }: PageProps<"/[school]/a
               <CourseSettingsDialog save={saveCourse.bind(null, slug, course.id)}>
                 <TextField label={t("name")} name="title" defaultValue={course.title} maxLength={160} required />
                 <LanguageField defaultValue={course.language} />
+                <TextField
+                  label={t("renewUrl")}
+                  hint={t("renewUrlHint")}
+                  name="renewUrl"
+                  type="url"
+                  optional
+                  maxLength={500}
+                  placeholder="https://"
+                  defaultValue={course.renew_url ?? ""}
+                />
                 <div className="flex flex-col gap-100">
                   <h3 className="text-label-m text-text">{t("cover")}</h3>
                   <ImageField
@@ -195,13 +206,12 @@ export default async function AdminCoursePage({ params }: PageProps<"/[school]/a
                 note: [
                   student.full_name ? email : "",
                   student.is_active ? "" : t("accessOff"),
-                  viaStreams(student.user_id).length ? t("viaStream", { names: viaStreams(student.user_id).map((name) => `«${name}»`).join(", ") }) : "",
                   hasAccess(student.user_id) && visible.length ? t("passed", { done: passed(student.user_id), total: visible.length }) : "",
                 ]
                   .filter(Boolean)
                   .join(" · "),
-                enrolled: hasAccess(student.user_id),
-                viaStream: viaStreams(student.user_id).length > 0,
+                personal: personal.get(student.user_id) ?? null,
+                streams: viaStreams(student.user_id),
               };
             })}
           />

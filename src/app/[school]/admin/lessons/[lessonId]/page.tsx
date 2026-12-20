@@ -17,9 +17,10 @@ import { type ExerciseType } from "@/lib/exercise";
 import { materialHref } from "@/lib/materials";
 import { formatOpening, lessonStatus, toFields } from "@/lib/schedule";
 import { requireAdmin } from "@/lib/tenant";
-import type { Attachment, Course, Lesson, Module } from "@/lib/types";
+import { invoke } from "@/lib/functions";
+import type { Attachment, Course, KinescopeSettings, KinescopeStatus, Lesson, Module } from "@/lib/types";
 import { getPlayback } from "../../../(student)/lessons/[lessonId]/actions";
-import { addMaterial, deleteExercise, deleteItem, removeAttachment, reorderItems, saveImage, saveLesson, saveVideoLink, updateMaterial } from "../../actions";
+import { addMaterial, deleteExercise, deleteItem, refreshVideo, removeAttachment, removeVideo, reorderItems, saveImage, saveLesson, saveVideoLink, startVideoUpload, updateMaterial } from "../../actions";
 
 const activeTab = "data-[state=active]:bg-primary data-[state=active]:text-on-primary";
 
@@ -46,7 +47,8 @@ export default async function AdminLessonPage({ params, searchParams }: PageProp
     type === "essay" ? tCounts("essay") : tCounts(type, { n: content?.[ITEMS[type]]?.length ?? 0 });
   const courseModule = (await supabase.from("modules").select("*").eq("id", lesson.module_id).single()).data as Module;
   const course = (await supabase.from("courses").select("*").eq("id", courseModule.course_id).single()).data as Course;
-  const { data: video } = await supabase.from("lesson_videos").select("*").eq("lesson_id", lesson.id).maybeSingle();
+  const { data: video } = await supabase.from("lesson_videos").select("video_url, kinescope_status").eq("lesson_id", lesson.id).maybeSingle();
+  const kinescope = await invoke<KinescopeSettings>(supabase, "kinescope", { action: "get", schoolId: school.id });
   const files = ((await supabase.from("lesson_attachments").select("*").eq("lesson_id", lesson.id).order("created_at")).data ??
     []) as Attachment[];
   const exercises = (await supabase.from("exercises").select("id, title, type").eq("lesson_id", lesson.id).order("sort_order")).data ?? [];
@@ -121,7 +123,13 @@ export default async function AdminLessonPage({ params, searchParams }: PageProp
               key={lesson.video_provider ?? "none"}
               provider={lesson.video_provider}
               url={video?.video_url ?? null}
+              status={(video?.kinescope_status as KinescopeStatus | null) ?? null}
+              uploadReady={!("error" in kinescope) && Boolean(kinescope.projectId && kinescope.uploadTokenHint)}
+              settingsHref={`/${slug}/admin?tab=settings`}
               saveLink={saveVideoLink.bind(null, slug, lesson.id)}
+              startUpload={startVideoUpload.bind(null, slug, lesson.id)}
+              refresh={refreshVideo.bind(null, slug, lesson.id)}
+              remove={removeVideo.bind(null, slug, lesson.id)}
               preview={{
                 load: getPlayback.bind(null, slug, lesson.id),
                 title: lesson.title,

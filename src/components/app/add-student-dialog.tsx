@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Plus } from "lucide-react";
 import { useState } from "react";
+import { AccessTermPicker, FOREVER } from "@/components/app/access-term";
 import { ActionForm, SubmitButton } from "@/components/app/action-form";
 import { PasswordNotice } from "@/components/app/admin-controls";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogT
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Radio, RadioGroup } from "@/components/ui/radio-group";
+import type { AccessTerm } from "@/lib/access";
 import type { ActionResult } from "@/lib/types";
 
 export function AddStudentDialog({
@@ -25,10 +27,12 @@ export function AddStudentDialog({
   const tAuth = useTranslations("Auth");
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState<string>();
+  const [term, setTerm] = useState<AccessTerm>(FOREVER);
 
   function change(next: boolean) {
     setOpen(next);
     if (!next) setPassword(undefined);
+    else setTerm(FOREVER);
   }
 
   // Пока пароль на экране, случайный клик мимо или Esc не должны его потерять.
@@ -91,6 +95,8 @@ export function AddStudentDialog({
                 {courses.map((course) => (
                   <Checkbox key={course.id} name="course" value={course.id} label={course.title} />
                 ))}
+                <input type="hidden" name="term" value={JSON.stringify(term)} />
+                <AccessTermPicker value={term} onChange={setTerm} />
               </fieldset>
             ) : null}
             <DialogFooter>

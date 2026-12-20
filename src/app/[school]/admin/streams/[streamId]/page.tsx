@@ -9,7 +9,8 @@ import { EmailChips } from "@/components/app/email-chips";
 import { LinkButton, TextField } from "@/components/app/fields";
 import { Section } from "@/components/app/section";
 import { StudentAvatar } from "@/components/app/student-avatar";
-import { StudentCourses } from "@/components/app/student-courses";
+import { AccessSource } from "@/components/app/access-source";
+import { StreamCourses } from "@/components/app/stream-courses";
 import { RemoveFromStream } from "@/components/app/remove-from-stream";
 import { StreamMenu } from "@/components/app/stream-menu";
 import { PageHeader } from "@/components/patterns/page-header";
@@ -38,7 +39,7 @@ export default async function StreamPage({ params }: PageProps<"/[school]/admin/
     supabase.from("courses").select("*").eq("school_id", school.id).order("sort_order"),
     supabase.from("stream_courses").select("course_id").eq("school_id", school.id).eq("stream_id", streamId),
     supabase.from("stream_invites").select("email, accepted_at").eq("school_id", school.id).eq("stream_id", streamId).order("email"),
-    supabase.from("stream_members").select("user_id").eq("school_id", school.id).eq("stream_id", streamId),
+    supabase.from("stream_members").select("user_id, expires_at, revoked_at").eq("school_id", school.id).eq("stream_id", streamId),
   ]);
   const error = courses.error ?? streamCourses.error ?? invites.error ?? members.error;
   if (error) throw new Error(error.message);
@@ -58,6 +59,7 @@ export default async function StreamPage({ params }: PageProps<"/[school]/admin/
     (a.full_name || email.get(a.user_id) || "").localeCompare(b.full_name || email.get(b.user_id) || ""),
   );
   const open = new Set(courseRows.map((row) => row.course_id));
+  const access = new Map(memberRows.map((row) => [row.user_id, { expires_at: row.expires_at, revoked_at: row.revoked_at }]));
   const registerUrl = `${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/${slug}/register`;
 
   return (
@@ -106,8 +108,15 @@ export default async function StreamPage({ params }: PageProps<"/[school]/admin/
                           {student.full_name ? <span className="text-body-s text-text-muted"> · {email.get(student.user_id)}</span> : null}
                         </span>
                       </Link>
-                      <span className="flex items-center gap-100">
+                      <span className="flex flex-wrap items-center gap-100">
                         {student.is_active ? null : <Badge tone="warning">{t("suspended")}</Badge>}
+                        <AccessSource
+                          slug={slug}
+                          userId={student.user_id}
+                          target={{ streamId }}
+                          title={t("accessInStream")}
+                          row={access.get(student.user_id) ?? { expires_at: null, revoked_at: null }}
+                        />
                         <RemoveFromStream name={name ?? t("thisStudent")} remove={removeFromStream.bind(null, slug, streamId, student.user_id)} />
                       </span>
                     </li>
@@ -134,7 +143,7 @@ export default async function StreamPage({ params }: PageProps<"/[school]/admin/
         </TabsContent>
 
         <TabsContent value="courses">
-          <StudentCourses
+          <StreamCourses
             title={t("courses_title")}
             description={t("courses_hint")}
             emptyText={t("courses_empty")}

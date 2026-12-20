@@ -517,6 +517,14 @@ select t.denied('в чужой школе имя не меняется', format(
 select set_config('request.jwt.claim.sub', :'admin', false);
 select t.check_count('чужая строка не задета', format($q$select 1 from school_memberships where user_id = %L and full_name = 'Новое имя'$q$, :'admin'), 0);
 
+-- Kinescope: токены школы закрыты для всех ролей приложения, читает их только Edge Function (service_role)
+select t.denied('админ не читает токены Kinescope', 'select * from school_kinescope');
+select t.denied('админ не пишет токены Kinescope', format($q$insert into school_kinescope (school_id, upload_token) values (%L, 'x')$q$, :'A'));
+-- у видео ровно один источник, а у Kinescope есть статус
+select t.denied('у видео не может быть два источника', format($q$update lesson_videos set kinescope_video_id = 'abcdefgh1234', kinescope_status = 'ready' where school_id = %L$q$, :'A'));
+select t.denied('у видео Kinescope обязателен статус', format($q$update lesson_videos set video_url = null, kinescope_video_id = 'abcdefgh1234' where school_id = %L$q$, :'A'));
+select t.denied('встраивание только с kinescope.io', format($q$update lesson_videos set video_url = null, kinescope_video_id = 'abcdefgh1234', kinescope_status = 'ready', kinescope_embed_url = 'https://evil.test/embed/x' where school_id = %L$q$, :'A'));
+
 -- Дальше проверки сертификата ждут прежнее имя.
 update school_memberships set full_name = 'Айгерим Студент' where user_id = :'student';
 
@@ -548,8 +556,8 @@ select set_school_plan('alpha', 'pro', 'forever');
 insert into courses (id, school_id, title, is_published, certificate_enabled, certificate_director)
   values (:'C', :'A', 'Курс с сертификатом', true, true, 'Директор Школы');
 insert into modules (id, school_id, course_id, title) values (:'M', :'A', :'C', 'Модуль');
-insert into lessons (id, school_id, module_id, title, video_type, video_provider)
-  values (:'L1', :'A', :'M', 'Один', 'url', 'youtube'), (:'L2', :'A', :'M', 'Два', 'url', 'youtube');
+insert into lessons (id, school_id, module_id, title, video_provider)
+  values (:'L1', :'A', :'M', 'Один', 'youtube'), (:'L2', :'A', :'M', 'Два', 'youtube');
 insert into course_enrollments (school_id, course_id, user_id) values (:'A', :'C', :'student'), (:'A', :'C', :'other');
 update profiles set must_change_password = false where id in (:'student', :'other');
 update school_memberships set is_active = true where user_id in (:'student', :'other');
@@ -603,8 +611,8 @@ select set_school_plan('alpha', 'pro', 'forever');
 \set L 'e8000000-0000-0000-0000-000000000001'
 insert into courses (id, school_id, title, is_published) values (:'C', :'A', 'Курс с договором', true);
 insert into modules (id, school_id, course_id, title) values (:'M', :'A', :'C', 'Модуль');
-insert into lessons (id, school_id, module_id, title, video_type, video_provider)
-  values (:'L', :'A', :'M', 'Урок', 'url', 'youtube');
+insert into lessons (id, school_id, module_id, title, video_provider)
+  values (:'L', :'A', :'M', 'Урок', 'youtube');
 insert into course_enrollments (school_id, course_id, user_id) values (:'A', :'C', :'student');
 update profiles set must_change_password = false where id in (:'student', :'other');
 update school_memberships set is_active = true where user_id in (:'student', :'other');
@@ -722,3 +730,384 @@ select platform_set_blocked(:'A', false);
 select set_config('request.jwt.claim.sub', :'admin', false);
 select t.check_count('после разблокировки доступ возвращается', 'select 1 from schools', 1);
 reset role;
+
+-- ── срок доступа и журнал (этап 1: только схема) ──
+-- существующие назначения не меняются: бессрочно, не отозваны, выданы вручную
+select t.check_count('срок: существующие назначения бессрочные и ручные',
+  $q$select 1 from course_enrollments where expires_at is not null or revoked_at is not null or source <> 'manual'$q$, 0);
+select t.denied('срок: неизвестный источник не принимается',
+  format('update course_enrollments set source = %L', 'telegram'));
+
+insert into streams (id, school_id, name) values ('50000000-0000-0000-0000-0000000000a1', :'A', 'Поток для проверки срока');
+insert into stream_members (stream_id, school_id, user_id) values ('50000000-0000-0000-0000-0000000000a1', :'A', :'other');
+select t.check_count('срок: участник потока по умолчанию бессрочный и ручной',
+  $q$select 1 from stream_members where user_id = '10000000-0000-0000-0000-000000000003' and expires_at is null and revoked_at is null and source = 'manual'$q$, 1);
+
+-- журнал: событие относится ровно к одному из курса и потока
+select t.denied('журнал: событие без курса и потока',
+  format('insert into access_events (school_id, user_id, action, source) values (%L, %L, %L, %L)', :'A', :'student', 'grant', 'manual'));
+select t.denied('журнал: событие сразу и с курсом, и с потоком',
+  format('insert into access_events (school_id, user_id, course_id, stream_id, action, source) values (%L, %L, %L, %L, %L, %L)',
+    :'A', :'student', 'c0000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-0000000000a1', 'grant', 'manual'));
+select t.denied('журнал: курс другой школы не привязать',
+  format('insert into access_events (school_id, user_id, course_id, action, source) values (%L, %L, %L, %L, %L)',
+    :'A', :'student', 'c0000000-0000-0000-0000-000000000004', 'grant', 'manual'));
+select t.denied('журнал: неизвестное действие',
+  format('insert into access_events (school_id, user_id, course_id, action, source) values (%L, %L, %L, %L, %L)',
+    :'A', :'student', 'c0000000-0000-0000-0000-000000000001', 'delete', 'manual'));
+
+insert into access_events (school_id, user_id, course_id, action, source, external_ref)
+  values (:'A', :'student', 'c0000000-0000-0000-0000-000000000001', 'grant', 'webhook', 'order-1');
+insert into access_events (school_id, user_id, stream_id, action, source)
+  values (:'A', :'other', '50000000-0000-0000-0000-0000000000a1', 'grant', 'manual');
+-- тот же заказ с тем же действием — дубль; возврат по этому же заказу — отдельное событие
+do $$ begin
+  insert into access_events (school_id, user_id, course_id, action, source, external_ref)
+    values ('aaaaaaaa-0000-0000-0000-000000000000', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-000000000001', 'grant', 'webhook', 'order-1');
+  raise exception 'FAIL журнал: повторный вебхук с тем же заказом создал второе событие';
+exception when unique_violation then
+  raise notice 'ok  журнал: повторный вебхук с тем же заказом не создаёт второе событие';
+end $$;
+insert into access_events (school_id, user_id, course_id, action, source, external_ref)
+  values (:'A', :'student', 'c0000000-0000-0000-0000-000000000001', 'revoke', 'webhook', 'order-1');
+
+-- журнал читает только админ своей школы и ничего не пишет напрямую
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'admin', false);
+select t.check_count('журнал: админ видит события своей школы', 'select * from access_events', 3);
+select t.denied('журнал: админ не пишет в него напрямую',
+  format('insert into access_events (school_id, user_id, course_id, action, source) values (%L, %L, %L, %L, %L)',
+    :'A', :'student', 'c0000000-0000-0000-0000-000000000001', 'grant', 'manual'));
+select t.denied('журнал: админ не правит события', 'update access_events set action = $$extend$$');
+select t.denied('журнал: админ не удаляет события', 'delete from access_events');
+
+-- ссылка «Продлить доступ»
+update courses set renew_url = 'https://t.me/school_bot?start=renew' where id = 'c0000000-0000-0000-0000-000000000001';
+select t.check_count('ссылка продления: админ задаёт её у курса',
+  $q$select 1 from courses where id = 'c0000000-0000-0000-0000-000000000001' and renew_url = 'https://t.me/school_bot?start=renew'$q$, 1);
+select t.denied('ссылка продления: не адрес сайта',
+  $q$update courses set renew_url = 'javascript:alert(1)' where id = 'c0000000-0000-0000-0000-000000000001'$q$);
+select t.denied('ссылка продления: слишком длинная',
+  format('update courses set renew_url = %L where id = %L', 'https://a.test/' || repeat('x', 500), 'c0000000-0000-0000-0000-000000000001'));
+
+select set_config('request.jwt.claim.sub', :'student', false);
+select t.check_count('журнал: студент его не видит', 'select * from access_events', 0);
+select t.denied('журнал: студент не пишет в него',
+  format('insert into access_events (school_id, user_id, course_id, action, source) values (%L, %L, %L, %L, %L)',
+    :'A', :'student', 'c0000000-0000-0000-0000-000000000001', 'grant', 'manual'));
+select t.denied('ссылка продления: студент её не меняет',
+  $q$update courses set renew_url = 'https://evil.test' where id = 'c0000000-0000-0000-0000-000000000001'$q$);
+
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000004', false);
+select t.check_count('журнал: админ другой школы его не видит', 'select * from access_events', 0);
+reset role;
+
+-- ── состояние доступа: активен, истёк, отозван (этап 2) ──
+-- студента убираем из потоков предыдущих проверок: дальше доступ идёт только от личного назначения курса 1
+delete from stream_members where user_id = :'student';
+select t.check_count('состояние: активное назначение', format($q$select 1 where private.course_access_state('c0000000-0000-0000-0000-000000000001', %L) = 'active'$q$, :'student'), 1);
+select t.check_count('состояние: нет назначения', format($q$select 1 where private.course_access_state('c0000000-0000-0000-0000-000000000003', %L) = 'none'$q$, :'student'), 1);
+
+-- срок вышел
+update course_enrollments set expires_at = now() - interval '1 day'
+  where user_id = :'student' and course_id = 'c0000000-0000-0000-0000-000000000001';
+select t.check_count('состояние: срок вышел', format($q$select 1 where private.course_access_state('c0000000-0000-0000-0000-000000000001', %L) = 'expired'$q$, :'student'), 1);
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'student', false);
+select t.check_count('истёк: курс виден', $q$select * from courses where id = 'c0000000-0000-0000-0000-000000000001'$q$, 1);
+select t.check_count('истёк: ссылка продления читается', $q$select * from courses where id = 'c0000000-0000-0000-0000-000000000001' and renew_url is not null$q$, 1);
+select t.check_count('истёк: модули закрыты', $q$select * from modules where course_id = 'c0000000-0000-0000-0000-000000000001'$q$, 0);
+select t.check_count('истёк: уроки закрыты', $q$select * from lessons where module_id = 'd0000000-0000-0000-0000-000000000001'$q$, 0);
+select t.check_count('истёк: вложения закрыты', 'select * from lesson_attachments', 0);
+select t.check_count('истёк: курс не в списке открытых', format($q$select 1 from my_course_ids(%L) i where i = 'c0000000-0000-0000-0000-000000000001'$q$, :'A'), 0);
+select t.check_count('истёк: курс в списке с состоянием expired', format($q$select 1 from my_courses(%L) where course_id = 'c0000000-0000-0000-0000-000000000001' and state = 'expired'$q$, :'A'), 1);
+select t.check_count('истёк: состояние курса для страницы', $q$select 1 where my_course_state('c0000000-0000-0000-0000-000000000001') = 'expired'$q$, 1);
+select t.check_count('истёк: список уроков без содержимого', $q$select * from expired_course_lessons('c0000000-0000-0000-0000-000000000001')$q$, 1);
+select t.check_count('истёк: список уроков не для чужого курса', $q$select * from expired_course_lessons('c0000000-0000-0000-0000-000000000003')$q$, 0);
+select t.check_count('истёк: упражнения закрыты', 'select * from exercises', 0);
+select t.check_count('истёк: прогресс урока не пишется', $q$select track_lesson('e0000000-0000-0000-0000-000000000001', 10, 100, false)$q$, 1);
+
+reset role;
+select t.check_count('истёк: прогресс не записался', format('select * from lesson_progress where user_id = %L and position_seconds = 10', :'student'), 0);
+-- сертификат при истёкшем сроке выдаётся только по полностью пройденному курсу: здесь урок не пройден
+select t.check_count('истёк: сертификат без прохождения не выдан', format($q$select 1 where private.issue_certificate('c0000000-0000-0000-0000-000000000001', %L) = 0$q$, :'student'), 1);
+
+-- админ видит курс как всегда
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'admin', false);
+select t.check_count('админ: состояние курса active', $q$select 1 where my_course_state('c0000000-0000-0000-0000-000000000001') = 'active'$q$, 1);
+select t.check_count('админ: уроков для истёкших нет', $q$select * from expired_course_lessons('c0000000-0000-0000-0000-000000000001')$q$, 0);
+reset role;
+
+-- продлили: доступ вернулся
+update course_enrollments set expires_at = now() + interval '30 days'
+  where user_id = :'student' and course_id = 'c0000000-0000-0000-0000-000000000001';
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'student', false);
+select t.check_count('продлён: уроки открыты', $q$select * from lessons where module_id = 'd0000000-0000-0000-0000-000000000001'$q$, 1);
+select t.check_count('продлён: курс в списке открытых', format($q$select 1 from my_course_ids(%L) i where i = 'c0000000-0000-0000-0000-000000000001'$q$, :'A'), 1);
+select t.check_count('продлён: список уроков истёкшего пуст', $q$select * from expired_course_lessons('c0000000-0000-0000-0000-000000000001')$q$, 0);
+reset role;
+
+-- два источника: личное назначение истекло, но поток открыт — доступ активен
+update course_enrollments set expires_at = now() - interval '1 day'
+  where user_id = :'student' and course_id = 'c0000000-0000-0000-0000-000000000001';
+insert into stream_courses (stream_id, school_id, course_id)
+  values ('50000000-0000-0000-0000-0000000000a1', :'A', 'c0000000-0000-0000-0000-000000000001');
+insert into stream_members (stream_id, school_id, user_id) values ('50000000-0000-0000-0000-0000000000a1', :'A', :'student');
+select t.check_count('два источника: поток открыт при истёкшем личном', format($q$select 1 where private.course_access_state('c0000000-0000-0000-0000-000000000001', %L) = 'active'$q$, :'student'), 1);
+-- поток тоже истёк: курс закрыт, но не скрыт
+update stream_members set expires_at = now() - interval '1 hour' where user_id = :'student';
+select t.check_count('два источника: оба истекли', format($q$select 1 where private.course_access_state('c0000000-0000-0000-0000-000000000001', %L) = 'expired'$q$, :'student'), 1);
+-- поток отозван, личное истекло: остаётся «истёк», а не «отозван»
+update stream_members set revoked_at = now() where user_id = :'student';
+select t.check_count('два источника: отозванный поток не скрывает истёкшее личное', format($q$select 1 where private.course_access_state('c0000000-0000-0000-0000-000000000001', %L) = 'expired'$q$, :'student'), 1);
+
+-- всё отозвано: курс скрыт
+update course_enrollments set revoked_at = now()
+  where user_id = :'student' and course_id = 'c0000000-0000-0000-0000-000000000001';
+select t.check_count('отозван: состояние revoked', format($q$select 1 where private.course_access_state('c0000000-0000-0000-0000-000000000001', %L) = 'revoked'$q$, :'student'), 1);
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'student', false);
+select t.check_count('отозван: курс скрыт', 'select * from courses', 0);
+select t.check_count('отозван: курса нет в списке', format($q$select * from my_courses(%L) where course_id = 'c0000000-0000-0000-0000-000000000001'$q$, :'A'), 0);
+select t.check_count('отозван: состояние revoked для страницы', $q$select 1 where my_course_state('c0000000-0000-0000-0000-000000000001') = 'revoked'$q$, 1);
+select t.check_count('отозван: список уроков пуст', $q$select * from expired_course_lessons('c0000000-0000-0000-0000-000000000001')$q$, 0);
+reset role;
+
+-- возвращаем исходное состояние
+delete from stream_members where user_id = :'student';
+delete from stream_courses where stream_id = '50000000-0000-0000-0000-0000000000a1';
+update course_enrollments set expires_at = null, revoked_at = null where user_id = :'student';
+select t.check_count('после проверок: доступ как был', format($q$select 1 where private.course_access_state('c0000000-0000-0000-0000-000000000001', %L) = 'active'$q$, :'student'), 1);
+
+-- ── выдача, продление и отзыв доступа (этап 3) ──
+\set C9 'c0000000-0000-0000-0000-000000000009'
+\set S2 '50000000-0000-0000-0000-0000000000a2'
+insert into courses (id, school_id, title, is_published, sort_order) values (:'C9', :'A', 'Курс для выдачи доступа', true, 9);
+insert into streams (id, school_id, name) values (:'S2', :'A', 'Поток для выдачи доступа');
+insert into stream_courses (stream_id, school_id, course_id) values (:'S2', :'A', :'C9');
+
+-- права: студент и чужой админ ничего не выдают, внешние функции закрыты для админа
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'student', false);
+select t.denied('выдача: студент не выдаёт доступ', format('select grant_access(%L, %L)', :'other', :'C9'));
+select t.denied('выдача: студент не отзывает доступ', format('select revoke_access(%L, %L)', :'other', :'C9'));
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000004', false);
+select t.denied('выдача: админ чужой школы не выдаёт доступ', format('select grant_access(%L, %L)', :'other', :'C9'));
+select set_config('request.jwt.claim.sub', :'admin', false);
+select t.denied('выдача: админ не вызывает внешнюю выдачу',
+  format('select * from external_grant_access(%L, %L, %L, %L, %L)', :'A', :'other', 'webhook', 'x-1', :'C9'));
+select t.denied('выдача: админ не вызывает внешний отзыв',
+  format('select external_revoke_access(%L, %L, %L, %L, %L)', :'A', :'other', 'webhook', 'x-1', :'C9'));
+select t.denied('выдача: курс чужой школы', format('select grant_access(%L, %L)', :'other', 'c0000000-0000-0000-0000-000000000004'));
+select t.denied('выдача: не указаны ни курс, ни поток', format('select grant_access(%L)', :'other'));
+select t.denied('выдача: указаны и курс, и поток', format('select grant_access(%L, %L, %L)', :'other', :'C9', :'S2'));
+select t.denied('выдача: срок в прошлом', format('select grant_access(%L, %L, null, now() - interval $$1 day$$)', :'other', :'C9'));
+select t.denied('выдача: админу доступ не выдают', format('select grant_access(%L, %L)', :'admin', :'C9'));
+select t.denied('продление: доступа ещё нет', format('select extend_access(%L, %L, null, interval $$1 month$$)', :'other', :'C9'));
+select t.denied('отзыв: доступа ещё нет', format('select revoke_access(%L, %L)', :'other', :'C9'));
+
+-- выдача на 30 дней
+select grant_access(:'other', :'C9', null, now() + interval '30 days');
+reset role;
+select t.check_count('выдача: срок и источник записаны',
+  format($q$select 1 from course_enrollments where course_id = %L and user_id = %L and source = 'manual'
+    and granted_by = %L and revoked_at is null and expires_at between now() + interval '29 days' and now() + interval '31 days'$q$, :'C9', :'other', :'admin'), 1);
+select t.check_count('выдача: событие в журнале',
+  format($q$select 1 from access_events where course_id = %L and user_id = %L and action = 'grant' and source = 'manual' and actor = %L$q$, :'C9', :'other', :'admin'), 1);
+select t.check_count('выдача: доступ активен', format($q$select 1 where private.course_access_state(%L, %L) = 'active'$q$, :'C9', :'other'), 1);
+
+-- продление на месяц считается от текущего срока
+select expires_at::text as exp1 from course_enrollments where course_id = :'C9' and user_id = :'other' \gset
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'admin', false);
+select extend_access(:'other', :'C9', null, interval '1 month');
+reset role;
+select t.check_count('продление: месяц от текущего срока',
+  format($q$select 1 from course_enrollments where course_id = %L and user_id = %L
+    and expires_at between %L::timestamptz + interval '28 days' and %L::timestamptz + interval '32 days'$q$, :'C9', :'other', :'exp1', :'exp1'), 1);
+
+-- срок вышел: продление считается от сегодня
+update course_enrollments set expires_at = now() - interval '5 days' where course_id = :'C9' and user_id = :'other';
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'admin', false);
+select extend_access(:'other', :'C9', null, interval '3 months');
+reset role;
+select t.check_count('продление: после просрочки считается от сегодня',
+  format($q$select 1 from course_enrollments where course_id = %L and user_id = %L
+    and expires_at between now() + interval '87 days' and now() + interval '93 days'$q$, :'C9', :'other'), 1);
+
+-- продление до даты, затем бессрочно
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'admin', false);
+select t.denied('продление: не указан срок', format('select extend_access(%L, %L)', :'other', :'C9'));
+select t.denied('продление: указаны и интервал, и дата',
+  format('select extend_access(%L, %L, null, interval $$1 month$$, now() + interval $$5 days$$)', :'other', :'C9'));
+select t.denied('продление: дата в прошлом', format('select extend_access(%L, %L, null, null, now() - interval $$1 day$$)', :'other', :'C9'));
+select t.denied('продление: отрицательный интервал', format('select extend_access(%L, %L, null, interval $$-1 month$$)', :'other', :'C9'));
+select extend_access(:'other', :'C9', null, null, now() + interval '10 days');
+select grant_access(:'other', :'C9');
+select t.denied('продление: бессрочный доступ продлевать нечего', format('select extend_access(%L, %L, null, interval $$1 month$$)', :'other', :'C9'));
+reset role;
+select t.check_count('выдача: бессрочно — срока нет',
+  format('select 1 from course_enrollments where course_id = %L and user_id = %L and expires_at is null', :'C9', :'other'), 1);
+
+-- отзыв: курс скрыт, строка и история остаются; повторный отзыв журнал не раздувает
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'admin', false);
+select revoke_access(:'other', :'C9');
+select revoke_access(:'other', :'C9');
+reset role;
+select t.check_count('отзыв: состояние revoked', format($q$select 1 where private.course_access_state(%L, %L) = 'revoked'$q$, :'C9', :'other'), 1);
+select t.check_count('отзыв: строка осталась', format('select 1 from course_enrollments where course_id = %L and user_id = %L and revoked_at is not null', :'C9', :'other'), 1);
+select t.check_count('отзыв: в журнале одно событие', format($q$select 1 from access_events where course_id = %L and user_id = %L and action = 'revoke'$q$, :'C9', :'other'), 1);
+-- продление отозванного возвращает доступ от сегодняшнего дня
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'admin', false);
+select extend_access(:'other', :'C9', null, interval '1 month');
+reset role;
+select t.check_count('продление: отозванный доступ возвращается',
+  format($q$select 1 from course_enrollments where course_id = %L and user_id = %L and revoked_at is null
+    and expires_at between now() + interval '27 days' and now() + interval '32 days'$q$, :'C9', :'other'), 1);
+
+-- поток: доступ к курсам потока даёт строка участника со сроком
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'admin', false);
+select grant_access(:'student', null, :'S2', now() + interval '10 days');
+reset role;
+select t.check_count('поток: участник создан со сроком',
+  format($q$select 1 from stream_members where stream_id = %L and user_id = %L and expires_at is not null and source = 'manual'$q$, :'S2', :'student'), 1);
+select t.check_count('поток: курс потока открыт', format($q$select 1 where private.course_access_state(%L, %L) = 'active'$q$, :'C9', :'student'), 1);
+update stream_members set expires_at = now() - interval '1 day' where stream_id = :'S2' and user_id = :'student';
+select t.check_count('поток: срок вышел — курс истёк', format($q$select 1 where private.course_access_state(%L, %L) = 'expired'$q$, :'C9', :'student'), 1);
+
+-- внешняя оплата
+select t.denied('внешняя выдача: неизвестный источник',
+  format('select * from external_grant_access(%L, %L, %L, %L, %L)', :'A', :'student', 'telegram', 'o-0', :'C9'));
+select t.denied('внешняя выдача: нет номера заказа',
+  format('select * from external_grant_access(%L, %L, %L, %L, %L)', :'A', :'student', 'webhook', '', :'C9'));
+select t.denied('внешняя выдача: и дата, и длительность',
+  format('select * from external_grant_access(%L, %L, %L, %L, %L, null, now() + interval $$5 days$$, interval $$1 month$$)', :'A', :'student', 'webhook', 'o-0', :'C9'));
+select t.denied('внешняя выдача: курс чужой школы',
+  format('select * from external_grant_access(%L, %L, %L, %L, %L)', :'A', :'student', 'webhook', 'o-0', 'c0000000-0000-0000-0000-000000000004'));
+select t.denied('внешняя выдача: пользователь не студент школы',
+  format('select * from external_grant_access(%L, %L, %L, %L, %L)', :'A', :'boss', 'webhook', 'o-0', :'C9'));
+
+set role service_role;
+select t.check_count('внешняя выдача: первый заказ создаёт доступ',
+  format($q$select * from external_grant_access(%L, %L, %L, %L, %L, null, null, interval '1 month')
+    where result = 'restored' or result = 'created'$q$, :'A', :'student', 'webhook', 'o-1', :'C9'), 1);
+reset role;
+select expires_at::text as exp2 from course_enrollments where course_id = :'C9' and user_id = :'student' \gset
+select t.check_count('внешняя выдача: срок около месяца',
+  format($q$select 1 from course_enrollments where course_id = %L and user_id = %L and source = 'webhook' and granted_by is null
+    and expires_at between now() + interval '27 days' and now() + interval '32 days'$q$, :'C9', :'student'), 1);
+
+-- повтор того же заказа ничего не меняет
+set role service_role;
+select t.check_count('внешняя выдача: повтор заказа — duplicate',
+  format($q$select * from external_grant_access(%L, %L, %L, %L, %L, null, null, interval '1 month') where result = 'duplicate'$q$,
+    :'A', :'student', 'webhook', 'o-1', :'C9'), 1);
+reset role;
+select t.check_count('внешняя выдача: повтор не сдвинул срок',
+  format('select 1 from course_enrollments where course_id = %L and user_id = %L and expires_at = %L::timestamptz', :'C9', :'student', :'exp2'), 1);
+select t.check_count('внешняя выдача: в журнале один заказ',
+  format($q$select 1 from access_events where school_id = %L and external_ref = 'o-1' and action = 'grant'$q$, :'A'), 1);
+
+-- новый заказ продлевает от текущего срока
+set role service_role;
+select * from external_grant_access(:'A', :'student', 'webhook', 'o-2', :'C9', null, null, interval '1 month');
+reset role;
+select t.check_count('внешняя выдача: второй заказ продлевает от срока',
+  format($q$select 1 from course_enrollments where course_id = %L and user_id = %L
+    and expires_at between %L::timestamptz + interval '28 days' and %L::timestamptz + interval '32 days'$q$, :'C9', :'student', :'exp2', :'exp2'), 1);
+
+-- дата не сокращает, бессрочный не сокращается
+set role service_role;
+select * from external_grant_access(:'A', :'student', 'webhook', 'o-3', :'C9', null, now() + interval '2 days', null);
+reset role;
+select t.check_count('внешняя выдача: более ранняя дата срок не сокращает',
+  format($q$select 1 from course_enrollments where course_id = %L and user_id = %L and expires_at > now() + interval '50 days'$q$, :'C9', :'student'), 1);
+set role service_role;
+select * from external_grant_access(:'A', :'student', 'mcp', 'o-4', :'C9');
+select * from external_grant_access(:'A', :'student', 'webhook', 'o-5', :'C9', null, null, interval '1 month');
+reset role;
+select t.check_count('внешняя выдача: бессрочный остаётся бессрочным',
+  format('select 1 from course_enrollments where course_id = %L and user_id = %L and expires_at is null and revoked_at is null', :'C9', :'student'), 1);
+
+-- возврат оплаты
+set role service_role;
+select t.check_count('внешний отзыв: заказ отзывает доступ',
+  format($q$select 1 where external_revoke_access(%L, %L, %L, %L, %L) = 'revoked'$q$, :'A', :'student', 'webhook', 'r-1', :'C9'), 1);
+select t.check_count('внешний отзыв: повтор — duplicate',
+  format($q$select 1 where external_revoke_access(%L, %L, %L, %L, %L) = 'duplicate'$q$, :'A', :'student', 'webhook', 'r-1', :'C9'), 1);
+select t.check_count('внешний отзыв: у студента без доступа — not_found',
+  format($q$select 1 where external_revoke_access(%L, %L, %L, %L, %L) = 'not_found'$q$, :'A', :'student', 'webhook', 'r-2', 'c0000000-0000-0000-0000-000000000003'), 1);
+reset role;
+select t.check_count('внешний отзыв: курс закрыт (поток студента тоже истёк)',
+  format($q$select 1 where private.course_access_state(%L, %L) = 'expired'$q$, :'C9', :'student'), 1);
+select t.check_count('внешний отзыв: личное назначение отозвано',
+  format('select 1 from course_enrollments where course_id = %L and user_id = %L and revoked_at is not null', :'C9', :'student'), 1);
+select t.check_count('внешний отзыв: событие записано',
+  format($q$select 1 from access_events where school_id = %L and external_ref = 'r-1' and action = 'revoke'$q$, :'A'), 1);
+
+-- чистим за собой
+delete from stream_members where stream_id = :'S2';
+delete from course_enrollments where course_id = :'C9';
+
+-- ── прямая запись в назначения закрыта (этап 4): выдаёт только функция доступа ──
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'admin', false);
+select t.denied('назначения: админ не вставляет строку напрямую',
+  format('insert into course_enrollments (school_id, course_id, user_id) values (%L, %L, %L)', :'A', 'c0000000-0000-0000-0000-000000000003', :'other'));
+select t.denied('назначения: админ не удаляет строки напрямую', 'delete from course_enrollments');
+select t.check_count('назначения: админ по-прежнему читает', format('select * from course_enrollments where user_id = %L', :'student'), 2);
+reset role;
+
+-- ── API-ключи школы (этап 6) ──
+\set HASH1 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+\set HASH2 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'student', false);
+select t.denied('ключи: студент не создаёт ключ', format('select create_api_key(%L, %L, %L, %L, %L)', :'A', 'Бот', 'webhook', :'HASH1', 'abcd'));
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000004', false);
+select t.denied('ключи: админ чужой школы не создаёт ключ', format('select create_api_key(%L, %L, %L, %L, %L)', :'A', 'Бот', 'webhook', :'HASH1', 'abcd'));
+select set_config('request.jwt.claim.sub', :'admin', false);
+select t.denied('ключи: неизвестный источник', format('select create_api_key(%L, %L, %L, %L, %L)', :'A', 'Бот', 'telegram', :'HASH1', 'abcd'));
+select t.denied('ключи: хеш не sha-256', format('select create_api_key(%L, %L, %L, %L, %L)', :'A', 'Бот', 'webhook', 'short', 'abcd'));
+select t.denied('ключи: пустое имя', format('select create_api_key(%L, %L, %L, %L, %L)', :'A', '   ', 'webhook', :'HASH1', 'abcd'));
+select create_api_key(:'A', 'Телеграм-бот', 'webhook', :'HASH1', 'abcd');
+select t.check_count('ключи: админ видит список', 'select id, name, source, key_hint, revoked_at from school_api_keys', 1);
+select t.denied('ключи: хеш админу не отдаётся', 'select key_hash from school_api_keys');
+select t.denied('ключи: select * закрыт из-за хеша', 'select * from school_api_keys');
+select t.denied('ключи: прямая вставка закрыта', format('insert into school_api_keys (school_id, name, key_hash, key_hint) values (%L, %L, %L, %L)', :'A', 'x', :'HASH2', 'zzzz'));
+select t.denied('ключи: проверка ключа админу недоступна', format('select * from verify_api_key(%L)', :'HASH1'));
+select t.check_count('ключи: у школы Б чужих ключей не видно', 'select id from school_api_keys where school_id = ' || quote_literal(:'B'), 0);
+select set_config('request.jwt.claim.sub', :'student', false);
+select t.check_count('ключи: студент список не видит', 'select id from school_api_keys', 0);
+reset role;
+
+-- проверка ключа: школа и источник, обновление времени, отзыв и блокировка школы
+select t.check_count('ключи: верный хеш даёт школу и источник', format('select * from verify_api_key(%L) where school_id = %L and source = $$webhook$$', :'HASH1', :'A'), 1);
+select t.check_count('ключи: неверный хеш — пусто', format('select * from verify_api_key(%L)', :'HASH2'), 0);
+select t.check_count('ключи: время использования записано', 'select 1 from school_api_keys where last_used_at is not null', 1);
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'admin', false);
+select t.denied('ключи: чужой ключ не отозвать (другая школа)', format($q$select revoke_api_key(%L)$q$, gen_random_uuid()));
+reset role;
+select id as key_id from school_api_keys where key_hash = :'HASH1' \gset
+
+-- школа заблокирована: ключ не работает; разблокирована — работает; отозван — не работает
+insert into school_blocks (school_id) values (:'A');
+select t.check_count('ключи: заблокированная школа — ключ не проходит', format('select * from verify_api_key(%L)', :'HASH1'), 0);
+delete from school_blocks where school_id = :'A';
+select t.check_count('ключи: после разблокировки снова проходит', format('select * from verify_api_key(%L)', :'HASH1'), 1);
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'admin', false);
+select revoke_api_key(:'key_id');
+reset role;
+select t.check_count('ключи: отозванный не проходит', format('select * from verify_api_key(%L)', :'HASH1'), 0);
+select t.check_count('ключи: отзыв записан', 'select 1 from school_api_keys where revoked_at is not null', 1);

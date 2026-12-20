@@ -1,6 +1,7 @@
 "use server";
 
 // Каждое действие: requireAdmin + фильтр по school_id. RLS проверяет то же самое в базе.
+import { createHash, randomBytes } from "node:crypto";
 import { serverMessage } from "@/lib/server-messages";
 import { getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
@@ -8,9 +9,10 @@ import { redirect } from "next/navigation";
 import { parseColumns, parseEssay, parseGaps, parsePairs, parseQuiz, parseSentences, parseTrueFalse, parseWords, type ColumnsDraft, type EssayDraft, type GapsDraft, type TrueFalseDraft, type PairsDraft, type QuizDraft, type SentencesDraft, type WordsDraft, type ParseError } from "@/lib/exercise";
 import { invoke } from "@/lib/functions";
 import { isLanguage } from "@/lib/languages";
-import { toInstant } from "@/lib/schedule";
+import { addSchoolMonths, endOfDay, toInstant } from "@/lib/schedule";
+import type { AccessTarget, AccessTerm } from "@/lib/access";
 import { requireAdmin } from "@/lib/tenant";
-import type { ActionResult, PlanUsage } from "@/lib/types";
+import type { ActionResult, KinescopeSettings, KinescopeStatus, PlanUsage } from "@/lib/types";
 import { youtubeId } from "../../../../supabase/functions/_shared/youtube";
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
@@ -165,7 +167,14 @@ export async function saveCourse(slug: string, id: string, form: FormData): Prom
   if (!title) return { error: (await msg())("enterTitle") };
   const language = field(form, "language");
   if (!isLanguage(language)) return { error: (await msg())("chooseLanguage") };
-  const { error } = await supabase.from("courses").update({ title, language, is_published: form.get("published") === "on" }).eq("id", id).eq("school_id", schoolId);
+  // Ссылка «Продлить доступ»: пусто — у студента с истёкшим сроком будет окно «Обратитесь к администратору».
+  const renewUrl = field(form, "renewUrl");
+  if (renewUrl && (renewUrl.length > 500 || !/^https?:\/\/\S+$/i.test(renewUrl))) return { error: (await msg())("needUrl") };
+  const { error } = await supabase
+    .from("courses")
+    .update({ title, language, is_published: form.get("published") === "on", renew_url: renewUrl || null })
+    .eq("id", id)
+    .eq("school_id", schoolId);
   if (error) return failed(error);
   done();
   return { message: (await msg())("courseSaved") };
@@ -271,7 +280,7 @@ export async function deleteItem(slug: string, table: Table, id: string, backTo:
   const [files, videos] = lessonIds.length
     ? await Promise.all([
         supabase.from("lesson_attachments").select("storage_path").in("lesson_id", lessonIds),
-        supabase.from("lesson_videos").select("video_storage_path").in("lesson_id", lessonIds),
+        supabase.from("lesson_videos").select("kinescope_video_id").in("lesson_id", lessonIds),
       ])
     : [{ data: [] }, { data: [] }];
 
@@ -279,20 +288,27 @@ export async function deleteItem(slug: string, table: Table, id: string, backTo:
   if (error) return failed(error);
 
   const filePaths = (files.data ?? []).map((f) => f.storage_path).filter(Boolean) as string[];
-  const videoPaths = (videos.data ?? []).map((v) => v.video_storage_path).filter(Boolean);
   if (filePaths.length) await supabase.storage.from("lesson-files").remove(filePaths);
-  if (videoPaths.length) await supabase.storage.from("lesson-videos").remove(videoPaths as string[]);
+  await removeFromKinescope(supabase, schoolId, (videos.data ?? []).map((v) => v.kinescope_video_id));
   done();
   if (backTo) redirect(backTo);
 }
 
 // ───── Видео и файлы урока ─────
 
-type Video = { provider: "none" } | { provider: "youtube" | "external"; url: string } | { provider: "storage"; path: string };
+type Video = { provider: "none" } | { provider: "youtube"; url: string };
+
+/** Удаляет видео из аккаунта Kinescope школы. Сбой не мешает действию админа: лишнее видео можно убрать в кабинете Kinescope. */
+async function removeFromKinescope(supabase: Awaited<ReturnType<typeof context>>["supabase"], schoolId: string, ids: (string | null)[]) {
+  const videoIds = ids.filter((id): id is string => Boolean(id));
+  if (!videoIds.length) return;
+  const result = await invoke<{ failed: number }>(supabase, "kinescope", { action: "remove", schoolId, videoIds });
+  if ("error" in result || result.failed) console.error("Не все видео удалены из Kinescope");
+}
 
 async function replaceVideo(slug: string, lessonId: string, video: Video): Promise<ActionResult> {
   const { supabase, schoolId, done } = await context(slug);
-  const { data: old } = await supabase.from("lesson_videos").select("video_storage_path").eq("lesson_id", lessonId).maybeSingle();
+  const { data: old } = await supabase.from("lesson_videos").select("kinescope_video_id").eq("lesson_id", lessonId).maybeSingle();
 
   if (video.provider === "none") {
     const { error } = await supabase.from("lesson_videos").delete().eq("lesson_id", lessonId).eq("school_id", schoolId);
@@ -301,26 +317,22 @@ async function replaceVideo(slug: string, lessonId: string, video: Video): Promi
     const { error } = await supabase.from("lesson_videos").upsert({
       lesson_id: lessonId,
       school_id: schoolId,
-      video_url: video.provider === "storage" ? null : video.url,
-      video_storage_path: video.provider === "storage" ? video.path : null,
+      video_url: video.url,
+      kinescope_video_id: null,
+      kinescope_embed_url: null,
+      kinescope_status: null,
     });
     if (error) return failed(error);
   }
 
   const { error } = await supabase
     .from("lessons")
-    .update({
-      video_provider: video.provider === "none" ? null : video.provider,
-      video_type: video.provider === "none" ? null : video.provider === "storage" ? "upload" : "url",
-    })
+    .update({ video_provider: video.provider === "none" ? null : video.provider })
     .eq("id", lessonId)
     .eq("school_id", schoolId);
   if (error) return failed(error);
 
-  const stale = old?.video_storage_path;
-  if (stale && !(video.provider === "storage" && video.path === stale)) {
-    await supabase.storage.from("lesson-videos").remove([stale]);
-  }
+  await removeFromKinescope(supabase, schoolId, [old?.kinescope_video_id ?? null]);
   done();
   return { message: video.provider === "none" ? (await msg())("videoRemoved") : (await msg())("videoSaved") };
 }
@@ -330,6 +342,92 @@ export async function saveVideoLink(slug: string, lessonId: string, form: FormDa
   if (!url) return replaceVideo(slug, lessonId, { provider: "none" });
   if (!youtubeId(url)) return { error: (await msg())("notYoutube") };
   return replaceVideo(slug, lessonId, { provider: "youtube", url });
+}
+
+/** Убрать видео урока, каким бы ни был источник. */
+export async function removeVideo(slug: string, lessonId: string): Promise<ActionResult> {
+  return replaceVideo(slug, lessonId, { provider: "none" });
+}
+
+// ───── Kinescope ─────
+
+export async function saveKinescope(slug: string, form: FormData): Promise<ActionResult> {
+  const { supabase, schoolId, done } = await context(slug);
+  const result = await invoke<KinescopeSettings>(supabase, "kinescope", {
+    action: "save",
+    schoolId,
+    projectId: field(form, "projectId"),
+    uploadToken: field(form, "uploadToken"),
+    manageToken: field(form, "manageToken"),
+  });
+  if ("error" in result) return { error: result.error };
+  done();
+  return { message: (await getTranslations("Kinescope"))("saved") };
+}
+
+export async function disconnectKinescope(slug: string): Promise<ActionResult> {
+  const { supabase, schoolId, done } = await context(slug);
+  const result = await invoke<KinescopeSettings>(supabase, "kinescope", { action: "save", schoolId, disconnect: true });
+  if ("error" in result) return { error: result.error };
+  done();
+  return { message: (await getTranslations("Kinescope"))("disconnected") };
+}
+
+export async function checkKinescope(slug: string): Promise<ActionResult> {
+  const { supabase, schoolId } = await context(slug);
+  const t = await getTranslations("Kinescope");
+  const result = await invoke<{ ok: boolean; problems: string[] }>(supabase, "kinescope", { action: "check", schoolId });
+  if ("error" in result) return { error: result.error };
+  if (!result.ok) return { error: result.problems.join(". ") };
+  return { message: t("works") };
+}
+
+export async function listKinescopeProjects(slug: string): Promise<{ error: string } | { projects: { id: string; name: string }[] }> {
+  const { supabase, schoolId } = await context(slug);
+  return invoke<{ projects: { id: string; name: string }[] }>(supabase, "kinescope", { action: "projects", schoolId });
+}
+
+export async function revealKinescopeKey(slug: string, which: "upload" | "manage"): Promise<{ error: string } | { token: string }> {
+  const { supabase, schoolId } = await context(slug);
+  return invoke<{ token: string }>(supabase, "kinescope", { action: "reveal", schoolId, which });
+}
+
+export async function createKinescopeWebhook(slug: string): Promise<ActionResult> {
+  const { supabase, schoolId } = await context(slug);
+  const t = await getTranslations("Kinescope");
+  const result = await invoke<{ created: boolean }>(supabase, "kinescope", { action: "webhook", schoolId });
+  if ("error" in result) return { error: result.error };
+  return { message: t(result.created ? "webhookCreated" : "webhookExists") };
+}
+
+/** Открывает сессию загрузки в Kinescope. Токены остаются на сервере, браузеру уходит только адрес загрузки. */
+export async function startVideoUpload(
+  slug: string,
+  lessonId: string,
+  file: { name: string; size: number; type: string },
+): Promise<{ error: string } | { endpoint: string }> {
+  // Страницу здесь не обновляем: форма видео пересоздалась бы посреди загрузки и прервала бы её.
+  // Страница обновится по окончании загрузки (router.refresh в форме).
+  const { supabase, schoolId } = await context(slug);
+  const result = await invoke<{ endpoint: string }>(supabase, "kinescope", {
+    action: "init",
+    schoolId,
+    lessonId,
+    filename: file.name,
+    size: file.size,
+    type: file.type,
+  });
+  if ("error" in result) return result;
+  return { endpoint: result.endpoint };
+}
+
+/** Сверяет статус видео с Kinescope: запасной путь, если вебхук не дошёл. */
+export async function refreshVideo(slug: string, lessonId: string): Promise<{ error: string } | { status: KinescopeStatus }> {
+  const { supabase, schoolId, done } = await context(slug);
+  const result = await invoke<{ status: KinescopeStatus }>(supabase, "kinescope", { action: "refresh", schoolId, lessonId });
+  if ("error" in result) return result;
+  if (result.status === "ready") done();
+  return result;
 }
 
 const MATERIAL_KINDS = ["document", "video", "image", "other"] as const;
@@ -477,6 +575,16 @@ type Added = { status: "created" | "invited" | "linked"; password?: string };
 
 export async function addStudent(slug: string, form: FormData): Promise<ActionResult> {
   const { supabase, schoolId, done } = await context(slug);
+  // Срок доступа к выбранным курсам: форма отдаёт его JSON-строкой, пусто — бессрочно.
+  let term: AccessTerm = { kind: "forever" };
+  try {
+    const raw = field(form, "term");
+    if (raw) term = JSON.parse(raw) as AccessTerm;
+  } catch {
+    return { error: (await msg())("badTerm") };
+  }
+  const expiry = expiryOf(term);
+  if ("bad" in expiry) return { error: (await msg())("badTerm") };
   const result = await invoke<Added>(supabase, "manage-students", {
     action: "add",
     schoolId,
@@ -485,6 +593,7 @@ export async function addStudent(slug: string, form: FormData): Promise<ActionRe
     phone: field(form, "phone"),
     mode: field(form, "mode"),
     courseIds: form.getAll("course").map(String),
+    expiresAt: expiry.value,
   });
   if ("error" in result) return result;
   done();
@@ -526,41 +635,108 @@ export async function setStudentActive(slug: string, userId: string, active: boo
   return { message: active ? (await msg())("accessRestored") : (await msg())("accessSuspended") };
 }
 
-export async function setEnrollment(slug: string, userId: string, courseId: string, on: boolean): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
-  const { error } = on
-    ? await supabase.from("course_enrollments").insert({ school_id: schoolId, course_id: courseId, user_id: userId })
-    : await supabase.from("course_enrollments").delete().eq("course_id", courseId).eq("user_id", userId).eq("school_id", schoolId);
-  if (error) return failed(error);
-  done();
-  return { message: on ? (await msg())("courseOpened") : (await msg())("courseClosed") };
+// ───── Доступ к курсам и потокам: срок, продление, отзыв ─────
+// Всё идёт через функции базы grant_access / extend_access / revoke_access: они пишут срок и журнал.
+
+/** Срок для выдачи: null — бессрочно. Месяцы и дата считаются в поясе школы, дата действует весь день. */
+function expiryOf(term: AccessTerm): { value: string | null } | { bad: true } {
+  if (term.kind === "forever") return { value: null };
+  if (term.kind === "months") return { value: addSchoolMonths(new Date(), term.months).toISOString() };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(term.date)) return { bad: true };
+  const at = endOfDay(term.date);
+  return Number.isNaN(at.getTime()) || at <= new Date() ? { bad: true } : { value: at.toISOString() };
 }
 
-export async function setStudentCourses(slug: string, userId: string, courseIds: string[]): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
-  const current = await supabase.from("course_enrollments").select("course_id").eq("school_id", schoolId).eq("user_id", userId);
-  if (current.error) return failed(current.error);
-  const had = new Set(current.data.map((row) => row.course_id));
-  const want = new Set(courseIds);
-  const add = [...want].filter((id) => !had.has(id));
-  const drop = [...had].filter((id) => !want.has(id));
-  if (add.length) {
-    const { error } = await supabase
-      .from("course_enrollments")
-      .insert(add.map((course_id) => ({ school_id: schoolId, course_id, user_id: userId })));
-    if (error) return failed(error);
-  }
-  if (drop.length) {
-    const { error } = await supabase
-      .from("course_enrollments")
-      .delete()
-      .eq("school_id", schoolId)
-      .eq("user_id", userId)
-      .in("course_id", drop);
-    if (error) return failed(error);
+const targetArgs = (target: AccessTarget) => ("courseId" in target ? { p_course: target.courseId } : { p_stream: target.streamId });
+
+/** Ошибки базы с готовым текстом (проверка срока, студента) показываем как есть, остальное — общим сообщением. */
+async function accessFailed(error: { message: string; code?: string }): Promise<ActionResult> {
+  if (error.code === "23514") return { error: await serverMessage(error.message) };
+  return failed(error);
+}
+
+export async function grantAccess(slug: string, userId: string, target: AccessTarget, term: AccessTerm): Promise<ActionResult> {
+  const { supabase, done } = await context(slug);
+  const expiry = expiryOf(term);
+  if ("bad" in expiry) return { error: (await msg())("badTerm") };
+  const { error } = await supabase.rpc("grant_access", { p_user: userId, ...targetArgs(target), p_expires_at: expiry.value });
+  if (error) return accessFailed(error);
+  done();
+  return { message: (await msg())("accessGranted") };
+}
+
+/** Несколько курсов сразу с одним сроком: диалог «Добавить доступ». Останавливается на первой ошибке. */
+export async function grantCourses(slug: string, userId: string, courseIds: string[], term: AccessTerm): Promise<ActionResult> {
+  const { supabase, done } = await context(slug);
+  const expiry = expiryOf(term);
+  if ("bad" in expiry) return { error: (await msg())("badTerm") };
+  for (const courseId of courseIds) {
+    const { error } = await supabase.rpc("grant_access", { p_user: userId, p_course: courseId, p_expires_at: expiry.value });
+    if (error) return accessFailed(error);
   }
   done();
-  return { message: (await msg())("accessSaved") };
+  return { message: (await msg())("accessGranted") };
+}
+
+/** Продлить: месяцы считаются от текущего срока (или от сегодня, если он вышел), дата ставится точно, «бессрочно» снимает срок. */
+export async function extendAccess(slug: string, userId: string, target: AccessTarget, term: AccessTerm): Promise<ActionResult> {
+  const { supabase, done } = await context(slug);
+  if (term.kind === "forever") return grantAccess(slug, userId, target, term);
+  let args: { p_add?: string; p_until?: string };
+  if (term.kind === "months") args = { p_add: `${term.months} months` };
+  else {
+    const expiry = expiryOf(term);
+    if ("bad" in expiry || !expiry.value) return { error: (await msg())("badTerm") };
+    args = { p_until: expiry.value };
+  }
+  const { error } = await supabase.rpc("extend_access", { p_user: userId, ...targetArgs(target), ...args });
+  if (error) return accessFailed(error);
+  done();
+  return { message: (await msg())("accessExtended") };
+}
+
+export async function revokeAccess(slug: string, userId: string, target: AccessTarget): Promise<ActionResult> {
+  const { supabase, done } = await context(slug);
+  const { error } = await supabase.rpc("revoke_access", { p_user: userId, ...targetArgs(target) });
+  if (error) return accessFailed(error);
+  done();
+  return { message: (await msg())("accessRevoked") };
+}
+
+// ───── API-ключи школы: внешняя выдача доступа (бот, CRM, MCP) ─────
+
+/**
+ * Создаёт ключ и возвращает его открытым текстом один раз. В базу уходит только SHA-256 и последние 4 символа:
+ * восстановить ключ потом нельзя, только создать новый.
+ */
+export async function createApiKey(slug: string, form: FormData): Promise<{ error: string } | { token: string }> {
+  const { supabase, schoolId, done } = await context(slug);
+  const name = field(form, "name");
+  if (!name) return { error: (await msg())("keyNameRequired") };
+  const source = field(form, "source") === "mcp" ? "mcp" : "webhook";
+  const token = `usk_${randomBytes(32).toString("base64url")}`;
+  const { error } = await supabase.rpc("create_api_key", {
+    p_school: schoolId,
+    p_name: name.slice(0, 80),
+    p_source: source,
+    p_hash: createHash("sha256").update(token).digest("hex"),
+    p_hint: token.slice(-4),
+  });
+  if (error) {
+    if (error.code === "23514") return { error: await serverMessage(error.message) };
+    console.error(error.message);
+    return { error: (await msg())("saveFailed") };
+  }
+  done();
+  return { token };
+}
+
+export async function revokeApiKey(slug: string, id: string): Promise<ActionResult> {
+  const { supabase, done } = await context(slug);
+  const { error } = await supabase.rpc("revoke_api_key", { p_id: id });
+  if (error) return failed(error);
+  done();
+  return { message: (await msg())("keyRevoked") };
 }
 
 export async function removeStudent(slug: string, userId: string): Promise<ActionResult> {

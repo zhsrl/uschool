@@ -5,13 +5,27 @@ import { AgreementAccept } from "@/components/app/agreement-accept";
 import { LinkButton } from "@/components/app/fields";
 import { LessonList, type ListedLesson } from "@/components/app/lesson-list";
 import { PageHeader } from "@/components/patterns/page-header";
+import { RenewAccess } from "@/components/app/renew-access";
 import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Crumbs } from "@/components/app/crumbs";
 import { Card, CardContent, CardHeader, CardHeading, CardTitle, CardDescription } from "@/components/ui/card";
 import { DATE_LOCALES, formatDay, SCHOOL_TIME_ZONE } from "@/lib/schedule";
 import { requireMember } from "@/lib/tenant";
 import type { Course, Lesson, Module } from "@/lib/types";
 import { acceptAgreement } from "./actions";
+
+type ExpiredLesson = {
+  lesson_id: string;
+  module_id: string;
+  module_title: string;
+  module_sort_order: number;
+  title: string;
+  sort_order: number;
+  completed: boolean;
+  score: number | null;
+  max_score: number | null;
+};
 
 export default async function CoursePage({ params }: PageProps<"/[school]/courses/[courseId]">) {
   const { school: slug, courseId } = await params;
@@ -23,6 +37,62 @@ export default async function CoursePage({ params }: PageProps<"/[school]/course
   const course = data as Course;
   const t = await getTranslations("Courses");
   const locale = await getLocale();
+
+  // Срок доступа вышел: курс виден, уроки закрыты. Показываем прогресс и результаты и кнопку «Продлить доступ».
+  if (membership.role === "student") {
+    const state = await supabase.rpc("my_course_state", { p_course: course.id });
+    if (state.data === "expired") {
+      const outline = await supabase.rpc("expired_course_lessons", { p_course: course.id });
+      if (outline.error) console.error("expired_course_lessons:", outline.error.code, outline.error.message);
+      const rows = (outline.data ?? []) as ExpiredLesson[];
+      const modulesById = new Map<string, { id: string; title: string; order: number; lessons: ExpiredLesson[] }>();
+      for (const row of rows) {
+        const group = modulesById.get(row.module_id) ?? { id: row.module_id, title: row.module_title, order: row.module_sort_order, lessons: [] };
+        group.lessons.push(row);
+        modulesById.set(row.module_id, group);
+      }
+      const groups = [...modulesById.values()].sort((a, b) => a.order - b.order);
+      return (
+        <>
+          <Crumbs items={[{ label: t("title"), href: `/${slug}/courses` }, { label: course.title }]} />
+          <PageHeader title={course.title} />
+          <Alert
+            tone="warning"
+            title={t("expiredTitle")}
+            action={<RenewAccess url={course.renew_url} />}
+          >
+            {t("expiredText")}
+          </Alert>
+          {groups.map((group) => (
+            <Card key={group.id}>
+              <CardHeader>
+                <CardHeading>
+                  <CardTitle as="h2">{group.title}</CardTitle>
+                </CardHeading>
+              </CardHeader>
+              <CardContent>
+                <ul className="flex flex-col gap-100">
+                  {group.lessons
+                    .sort((a, b) => a.sort_order - b.sort_order)
+                    .map((lesson) => (
+                      <li key={lesson.lesson_id} className="flex flex-wrap items-center justify-between gap-100 rounded-300 bg-canvas p-150">
+                        <span className="min-w-0 truncate text-body-m">{lesson.title}</span>
+                        <span className="flex items-center gap-100">
+                          {lesson.max_score ? (
+                            <span className="text-body-s text-text-muted">{t("lessonScore", { score: lesson.score ?? 0, max: lesson.max_score })}</span>
+                          ) : null}
+                          {lesson.completed ? <Badge tone="success">{t("lessonDone")}</Badge> : <Badge tone="neutral">{t("lessonLocked")}</Badge>}
+                        </span>
+                      </li>
+                    ))}
+                </ul>
+              </CardContent>
+            </Card>
+          ))}
+        </>
+      );
+    }
+  }
 
   // Пока договор не принят, база не отдаёт уроки: вместо программы курса показываем договор.
   if (membership.role === "student") {

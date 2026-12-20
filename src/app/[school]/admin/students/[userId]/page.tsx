@@ -16,7 +16,7 @@ import { lessonStatus } from "@/lib/schedule";
 import { requireAdmin } from "@/lib/tenant";
 import { courseProgress, type LessonProgress } from "@/lib/progress";
 import type { Course, Lesson, Membership, Module } from "@/lib/types";
-import { removeStudent, resetStudentPassword, saveStudent, setStudentActive, setStudentCourses } from "../../actions";
+import { removeStudent, resetStudentPassword, saveStudent, setStudentActive } from "../../actions";
 
 const activeTab = "data-[state=active]:bg-primary data-[state=active]:text-on-primary";
 
@@ -38,12 +38,17 @@ export default async function StudentPage({ params }: PageProps<"/[school]/admin
   const [profile, courses, enrollments] = await Promise.all([
     supabase.from("profiles").select("email").eq("id", userId).single(),
     supabase.from("courses").select("*").eq("school_id", school.id).order("sort_order"),
-    supabase.from("course_enrollments").select("course_id").eq("school_id", school.id).eq("user_id", userId),
+    supabase.from("course_enrollments").select("course_id, expires_at, revoked_at").eq("school_id", school.id).eq("user_id", userId),
   ]);
-  const open = new Set((enrollments.data ?? []).map((e) => e.course_id));
+  const personal = new Map((enrollments.data ?? []).map((e) => [e.course_id, { expires_at: e.expires_at, revoked_at: e.revoked_at }]));
 
   // Потоки студента и курсы, которые открывает каждый из них.
-  const memberOf = await supabase.from("stream_members").select("stream_id").eq("school_id", school.id).eq("user_id", userId);
+  const memberOf = await supabase
+    .from("stream_members")
+    .select("stream_id, expires_at, revoked_at")
+    .eq("school_id", school.id)
+    .eq("user_id", userId);
+  const memberRows = new Map((memberOf.data ?? []).map((row) => [row.stream_id, { expires_at: row.expires_at, revoked_at: row.revoked_at }]));
   const streamIds = (memberOf.data ?? []).map((row) => row.stream_id);
   const [streamRows, streamCourseRows] = streamIds.length
     ? await Promise.all([
@@ -54,14 +59,16 @@ export default async function StudentPage({ params }: PageProps<"/[school]/admin
   const courseById = new Map(((courses.data ?? []) as Course[]).map((course) => [course.id, course]));
   const streams = (streamRows.data ?? []).map((stream) => ({
     ...stream,
+    row: memberRows.get(stream.id) ?? { expires_at: null, revoked_at: null },
     courses: (streamCourseRows.data ?? [])
       .filter((row) => row.stream_id === stream.id)
       .map((row) => courseById.get(row.course_id))
       .filter((course): course is Course => Boolean(course)),
   }));
-  const viaStreams = (courseId: string) => streams.filter((s) => s.courses.some((c) => c.id === courseId)).map((s) => s.name);
-  // Всё, что студенту открыто: назначенное лично и курсы его потоков.
-  const available = new Set([...open, ...streams.flatMap((s) => s.courses.map((c) => c.id))]);
+  const viaStreams = (courseId: string) =>
+    streams.filter((s) => s.courses.some((c) => c.id === courseId)).map((s) => ({ id: s.id, name: s.name, row: s.row }));
+  // Всё, что студенту открыто: назначенное лично и курсы его потоков (отозванное и истёкшее тоже числится, но помечено).
+  const available = new Set([...personal.keys(), ...streams.flatMap((s) => s.courses.map((c) => c.id))]);
   const [modules, lessons, progress] = await Promise.all([
     supabase.from("modules").select("*").eq("school_id", school.id).order("sort_order"),
     supabase.from("lessons").select("*").eq("school_id", school.id).order("sort_order"),
@@ -133,16 +140,17 @@ export default async function StudentPage({ params }: PageProps<"/[school]/admin
 
         <TabsContent value="courses">
           <StudentCourses
-          courses={((courses.data ?? []) as Course[]).map((course) => ({
-            id: course.id,
-            title: course.title,
-            published: course.is_published,
-            enrolled: open.has(course.id),
-            cover: course.cover_url,
-            streams: viaStreams(course.id),
-          }))}
-          save={setStudentCourses.bind(null, slug, userId)}
-        />
+            slug={slug}
+            userId={userId}
+            courses={((courses.data ?? []) as Course[]).map((course) => ({
+              id: course.id,
+              title: course.title,
+              published: course.is_published,
+              cover: course.cover_url,
+              personal: personal.get(course.id) ?? null,
+              streams: viaStreams(course.id),
+            }))}
+          />
         </TabsContent>
 
         <TabsContent value="streams">

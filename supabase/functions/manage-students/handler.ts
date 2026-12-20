@@ -73,6 +73,11 @@ async function addStudent(body: Record<string, unknown>, schoolId: string, deps:
   const courseIds = Array.isArray(body.courseIds)
     ? body.courseIds.filter((id): id is string => typeof id === "string" && UUID.test(id))
     : [];
+  // Срок доступа к выбранным курсам: дата в будущем; нет или неверная — бессрочно.
+  const expiresAt =
+    typeof body.expiresAt === "string" && !Number.isNaN(Date.parse(body.expiresAt)) && Date.parse(body.expiresAt) > Date.now()
+      ? new Date(body.expiresAt).toISOString()
+      : null;
 
   const { data: school, error: schoolError } = await adminClient.from("schools").select("slug").eq("id", schoolId).single();
   if (schoolError) throw schoolError;
@@ -142,7 +147,7 @@ async function addStudent(body: Record<string, unknown>, schoolId: string, deps:
     // Составной внешний ключ не даст назначить курс другой школы.
     const { error } = await adminClient
       .from("course_enrollments")
-      .insert(courseIds.map((course_id) => ({ school_id: schoolId, course_id, user_id: userId })));
+      .insert(courseIds.map((course_id) => ({ school_id: schoolId, course_id, user_id: userId, expires_at: expiresAt, source: "manual" })));
     if (error) throw error;
   }
 

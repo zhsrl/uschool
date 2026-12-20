@@ -454,9 +454,16 @@
     }
   },
 
-  // uschool: вебхук Kaspi приходит без токена пользователя, его подтверждает подпись.
+  // uschool: вебхуки приходят без токена пользователя. Kaspi подтверждает подпись, Kinescope — секрет школы в адресе.
   "functions": {
     "kaspi-webhook": {
+      "verify_jwt": false,
+    },
+    "kinescope-webhook": {
+      "verify_jwt": false,
+    },
+    // Внешняя выдача доступа: вызывающего подтверждает API-ключ школы.
+    "access-webhook": {
       "verify_jwt": false,
     },
   },

@@ -17,7 +17,7 @@ export default async function StudentsPage({ params }: PageProps<"/[school]/admi
 
   const [members, enrollments, courses, streams, streamMembers] = await Promise.all([
     supabase.from("school_memberships").select("*").eq("school_id", school.id).eq("role", "student").order("created_at"),
-    supabase.from("course_enrollments").select("user_id").eq("school_id", school.id),
+    supabase.from("course_enrollments").select("user_id, revoked_at").eq("school_id", school.id),
     supabase.from("courses").select("id, title").eq("school_id", school.id).order("sort_order"),
     supabase.from("streams").select("id, name").eq("school_id", school.id),
     supabase.from("stream_members").select("user_id, stream_id").eq("school_id", school.id),
@@ -61,7 +61,7 @@ export default async function StudentsPage({ params }: PageProps<"/[school]/admi
               name: student.full_name ?? "",
               email: email.get(student.user_id) ?? "",
               streams: streamsOf(student.user_id),
-              courses: enrollments.data!.filter((e) => e.user_id === student.user_id).length,
+              courses: enrollments.data!.filter((e) => e.user_id === student.user_id && !e.revoked_at).length,
               lastTitle: last.get(student.user_id)?.title ?? null,
               lastAt: last.has(student.user_id) ? when(last.get(student.user_id)!.at, locale) : null,
               active: student.is_active,

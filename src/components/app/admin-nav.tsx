@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Layers, Users } from "lucide-react";
+import { BookOpen, KeyRound, Layers, UserCog, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -41,6 +41,8 @@ export function AdminNav({
     },
     { href: `${root}/students`, label: t("students"), icon: <Users />, active: path.startsWith(`${root}/students`) },
     { href: `${root}/streams`, label: t("streams"), icon: <Layers />, active: path.startsWith(`${root}/streams`) },
+    { href: `${root}/access`, label: t("access"), icon: <KeyRound />, active: path.startsWith(`${root}/access`) },
+    { href: `${root}/team`, label: t("team"), icon: <UserCog />, active: path.startsWith(`${root}/team`) },
   ];
   // Свёрнутое меню (только desktop) гасит подписи; в мобильном Sheet оно всегда полное.
   const text = "transition-opacity duration-200 group-data-collapsed/sidebar:opacity-0";

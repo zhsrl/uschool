@@ -34,9 +34,11 @@ export type Membership = {
   is_active: boolean;
   created_at: string;
 };
-export type Course = { id: string; school_id: string; title: string; cover_url: string | null; is_published: boolean; sort_order: number; language: Language; certificate_enabled: boolean; certificate_director: string; agreement_enabled: boolean };
+export type Course = { id: string; school_id: string; title: string; cover_url: string | null; is_published: boolean; sort_order: number; language: Language; certificate_enabled: boolean; certificate_director: string; agreement_enabled: boolean; renew_url: string | null };
 export type Module = { id: string; school_id: string; course_id: string; title: string; description: string; sort_order: number };
-export type VideoProvider = "youtube" | "storage" | "external";
+export type VideoProvider = "youtube" | "kinescope";
+/** Состояние видео в Kinescope: загружается, обрабатывается, готово или не обработалось. */
+export type KinescopeStatus = "uploading" | "processing" | "ready" | "error";
 export type Lesson = {
   id: string;
   school_id: string;
@@ -49,7 +51,6 @@ export type Lesson = {
   is_published: boolean;
   /** С какого момента урок открыт; null — сразу. */
   available_from: string | null;
-  video_type: "url" | "upload" | null;
   video_provider: VideoProvider | null;
   sort_order: number;
 };
@@ -64,7 +65,15 @@ export type Attachment = {
   storage_path: string | null;
   size_bytes: number;
 };
-export type Playback = { provider: "youtube"; youtubeId: string } | { provider: "file"; url: string };
+export type Playback = { provider: "youtube"; youtubeId: string } | { provider: "kinescope"; embedUrl: string };
+/** Настройки Kinescope школы. Токены сюда не попадают: только последние символы. */
+export type KinescopeSettings = {
+  projectId: string | null;
+  uploadTokenHint: string | null;
+  manageTokenHint: string | null;
+  webhookUrl: string | null;
+  encryptionReady: boolean;
+};
 export type ActionResult = { error?: string; message?: string; password?: string } | void;
 
 /** Школа в панели платформы: функция базы platform_schools. */

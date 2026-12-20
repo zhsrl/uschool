@@ -11,6 +11,7 @@ import { createPortal } from "react-dom";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { Playback } from "@/lib/types";
+import { KinescopeFrame } from "./kinescope-frame";
 import { Watermark } from "./watermark";
 
 type Props = {
@@ -63,26 +64,16 @@ export function SecurePlayer({ load, viewer, title, poster, onProgress, autoStar
 
   useEffect(() => {
     const host = mount.current;
-    if (!source || !host) return;
+    // У Kinescope свой плеер в iframe: Plyr ему не нужен.
+    if (!source || !host || source.provider === "kinescope") return;
     let player: Plyr | undefined;
     let cancelled = false;
     let stopIntercept: (() => void) | undefined;
 
     // Элемент плеера создаём здесь, а не в разметке: ID/ссылка появляются только после запуска.
-    let media: HTMLElement;
-    if (source.provider === "youtube") {
-      media = document.createElement("div");
-      media.dataset.plyrProvider = "youtube";
-      media.dataset.plyrEmbedId = source.youtubeId;
-    } else {
-      const video = document.createElement("video");
-      video.src = source.url;
-      video.playsInline = true;
-      video.setAttribute("controlslist", "nodownload noremoteplayback");
-      video.setAttribute("disablepictureinpicture", "");
-      video.onerror = () => setError(t("playFailed"));
-      media = video;
-    }
+    const media = document.createElement("div");
+    media.dataset.plyrProvider = "youtube";
+    media.dataset.plyrEmbedId = source.youtubeId;
     host.appendChild(media);
 
     import("plyr").then(({ default: PlyrClass }) => {
@@ -99,13 +90,11 @@ export function SecurePlayer({ load, viewer, title, poster, onProgress, autoStar
         blankVideo: "",
         ratio: "16:9",
         // полноэкранным делаем весь контейнер вместе с водяным знаком
-        // iOS: у <video> включаем нативный полный экран — он закрывает интерфейс Safari и при повороте.
-        // У YouTube (iframe) нативного нет — там остаётся режим «на всё окно». Водяной знак в нативном
-        // режиме не виден: это ограничение iOS.
+        // У YouTube (iframe) нативного полного экрана на iOS нет — там остаётся режим «на всё окно».
         fullscreen: {
           enabled: true,
           // У YouTube на iOS Plyr прячет кнопку, если iosNative включён
-          iosNative: isIos && source.provider !== "youtube",
+          iosNative: false,
           fallback: isIos ? "force" : true,
           container: "[data-player-stage]",
         },
@@ -133,7 +122,7 @@ export function SecurePlayer({ load, viewer, title, poster, onProgress, autoStar
         host.querySelector("iframe")?.setAttribute("tabindex", "-1");
         plyr.current = player;
         // YouTube на телефоне/планшете: кнопка «На весь экран» открывает родной плеер YouTube.
-        if (source.provider === "youtube" && window.matchMedia("(pointer: coarse) and (hover: none)").matches) {
+        if (window.matchMedia("(pointer: coarse) and (hover: none)").matches) {
           const onClick = (event: Event) => {
             if (!(event.target as Element).closest('[data-plyr="fullscreen"]')) return;
             event.preventDefault();
@@ -173,7 +162,11 @@ export function SecurePlayer({ load, viewer, title, poster, onProgress, autoStar
 
   return (
     <div data-player-stage className="overflow-hidden rounded-300">
-      <div ref={mount} />
+      {source.provider === "kinescope" ? (
+        <KinescopeFrame embedUrl={source.embedUrl} onProgress={onProgress} onError={setError} />
+      ) : (
+        <div ref={mount} />
+      )}
       {/* <Watermark viewer={viewer} /> */}
       {error ? <Alert tone="error" title={error} /> : null}
       {nativeAt !== undefined && source.provider === "youtube"

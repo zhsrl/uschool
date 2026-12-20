@@ -21,9 +21,11 @@ export default async function CoursesPage({ params }: PageProps<"/[school]/cours
   const t = await getTranslations("Courses");
 
   // Кабинет показывает только открытое этому человеку (назначения и курсы его потоков) и опубликованное, даже администратору.
-  const { data: ids, error } = await supabase.rpc("my_course_ids", { p_school: school.id });
+  // Курсы с открытыми уроками и курсы с истёкшим сроком (их показываем закрытыми, отозванные скрыты).
+  const { data: mine, error } = await supabase.rpc("my_courses", { p_school: school.id });
   if (error) throw new Error(error.message);
-  const enrollments = (ids as string[]).map((course_id) => ({ course_id }));
+  const states = new Map((mine as { course_id: string; state: "active" | "expired" }[]).map((row) => [row.course_id, row.state]));
+  const enrollments = [...states.keys()].map((course_id) => ({ course_id }));
 
   let courses: Course[] = [];
   if (enrollments.length) {
@@ -73,7 +75,11 @@ export default async function CoursesPage({ params }: PageProps<"/[school]/cours
                       {course.title}
                     </Link>
                   </h2>
-                  <Badge tone="success">{t("available")}</Badge>
+                  {states.get(course.id) === "expired" ? (
+                    <Badge tone="warning">{t("expiredBadge")}</Badge>
+                  ) : (
+                    <Badge tone="success">{t("available")}</Badge>
+                  )}
                 </div>
               </Card>
             </li>
