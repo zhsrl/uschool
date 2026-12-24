@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Crumbs } from "@/components/app/crumbs";
 import { Card, CardContent, CardHeader, CardHeading, CardTitle, CardDescription } from "@/components/ui/card";
 import { DATE_LOCALES, formatDay, SCHOOL_TIME_ZONE } from "@/lib/schedule";
+import { can } from "@/lib/permissions";
 import { requireMember } from "@/lib/tenant";
 import type { Course, Lesson, Module } from "@/lib/types";
 import { acceptAgreement } from "./actions";
@@ -194,7 +195,7 @@ export default async function CoursePage({ params }: PageProps<"/[school]/course
             <LessonList
               slug={slug}
               lessons={lessons.filter((l) => l.module_id === module.id)}
-              canOpenLocked={membership.role === "admin"}
+              canOpenLocked={can(membership, "content")}
             />
           </CardContent>
         </Card>

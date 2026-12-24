@@ -40,20 +40,23 @@ export async function kinescopeAdmin(body: Record<string, unknown>, deps: Deps):
   const schoolId = text(body.schoolId, 36);
   if (!UUID.test(schoolId)) return json({ error: "Не указана школа" }, 400);
 
-  const { data: caller } = await userClient
-    .from("school_memberships")
-    .select("role, is_active")
-    .eq("school_id", schoolId)
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (caller?.role !== "admin" || !caller.is_active) return json({ error: "Нет прав администратора этой школы" }, 403);
   const { data: blocked, error: blockedError } = await userClient.rpc("is_school_blocked", { p_school: schoolId });
   if (blockedError) throw blockedError;
   if (blocked) return json({ error: "Школа приостановлена. Обратитесь в поддержку uschool." }, 403);
 
+  const can = async (permission: "admin" | "content") => {
+    const { data, error } = await userClient.rpc("has_permission", { p_school: schoolId, p_permission: permission });
+    if (error) throw error;
+    return data === true;
+  };
+  // «Курсы» работают с видео уроков; ключи и настройки Kinescope остаются у админа.
+  const admin = await can("admin");
+  const lessonAction = ["get", "init", "refresh", "remove"].includes(String(body.action));
+  if (!admin && !(lessonAction && (await can("content")))) return json({ error: "Нет прав администратора этой школы" }, 403);
+
   switch (body.action) {
     case "get":
-      return get(schoolId, deps);
+      return get(schoolId, admin, deps);
     case "save":
       return save(body, schoolId, deps);
     case "check":
@@ -84,8 +87,10 @@ async function ensure(schoolId: string, deps: Deps): Promise<Settings> {
   return data;
 }
 
-async function get(schoolId: string, deps: Deps) {
-  return json(view(await ensure(schoolId, deps), deps));
+/** Сотруднику нужно только знать, подключена ли загрузка: секрет вебхука и концы ключей видит админ. */
+async function get(schoolId: string, admin: boolean, deps: Deps) {
+  const full = view(await ensure(schoolId, deps), deps);
+  return json(admin ? full : { ...full, uploadTokenHint: full.uploadTokenHint && "••••", manageTokenHint: null, webhookUrl: null });
 }
 
 async function save(body: Record<string, unknown>, schoolId: string, deps: Deps) {

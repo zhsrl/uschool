@@ -13,7 +13,7 @@ import { WordsEditor } from "@/components/app/words-editor";
 import { PageHeader } from "@/components/patterns/page-header";
 import { newColumn, newPair, newQuestion, newSentence, newStatement, newWord } from "@/lib/exercise";
 import { exerciseNumber } from "@/lib/exercise-number";
-import { requireAdmin } from "@/lib/tenant";
+import { requirePermission } from "@/lib/tenant";
 import { saveColumns, saveEssay, saveGaps, saveTrueFalse, savePairs, saveQuiz, saveSentences, saveWords } from "../../../../actions";
 
 export default async function NewExercisePage({
@@ -22,7 +22,7 @@ export default async function NewExercisePage({
 }: PageProps<"/[school]/admin/lessons/[lessonId]/exercises/new">) {
   const { school: slug, lessonId } = await params;
   const { type } = await searchParams;
-  const { school, supabase } = await requireAdmin(slug);
+  const { school, supabase } = await requirePermission(slug, "content");
   const { data: lesson } = await supabase.from("lessons").select("id, title, module_id").eq("id", lessonId).eq("school_id", school.id).maybeSingle();
   if (!lesson || (type !== "quiz" && type !== "words" && type !== "sentences" && type !== "pairs" && type !== "columns" && type !== "gaps" && type !== "truefalse" && type !== "essay")) notFound();
   const t = await getTranslations("AdminLesson");

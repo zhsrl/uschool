@@ -8,8 +8,8 @@ import { useDarkTheme } from "@/components/app/theme-switch";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { signOut } from "@/lib/auth-actions";
 
-/** Аватар в шапке кабинета: профиль, тема и выход. Админу — ещё переход в админку. */
-export function StudentActions({ slug, isAdmin }: { slug: string; isAdmin: boolean }) {
+/** Аватар в шапке кабинета: профиль, тема и выход. Сотрудникам — ещё переход в админку. */
+export function StudentActions({ slug, adminHref }: { slug: string; adminHref: string | null }) {
   const t = useTranslations("StudentMenu");
   const tProfile = useTranslations("Profile");
   const tAccount = useTranslations("AccountMenu");
@@ -31,9 +31,9 @@ export function StudentActions({ slug, isAdmin }: { slug: string; isAdmin: boole
             {tProfile("title")}
           </Link>
         </DropdownMenuItem>
-        {isAdmin ? (
+        {adminHref ? (
           <DropdownMenuItem asChild>
-            <Link href={`/${slug}/admin`}>
+            <Link href={adminHref}>
               <Settings />
               {t("admin")}
             </Link>

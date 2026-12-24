@@ -1,14 +1,11 @@
 import { currentUser, type Deps, json, UUID } from "../_shared/http.ts";
+import { temporaryPassword } from "../_shared/password.ts";
 
 // Действия владельца платформы, которым нужен service_role: завести школу и выдать админу новый пароль.
 
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SLUG = /^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$/;
-
-/** 16 случайных символов (12 байт). */
-const temporaryPassword = () =>
-  btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(12)))).replaceAll("+", "-").replaceAll("/", "_");
 
 export async function platform(body: Record<string, unknown>, deps: Deps): Promise<Response> {
   if (!(await currentUser(deps))) return json({ error: "Требуется вход" }, 401);

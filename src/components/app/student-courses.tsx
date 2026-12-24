@@ -28,7 +28,18 @@ export type StudentCourse = {
 };
 
 /** Курсы студента карточками: у каждого источника доступа (личный, поток) свой срок, «Продлить» и «Отозвать». */
-export function StudentCourses({ slug, userId, courses }: { slug: string; userId: string; courses: StudentCourse[] }) {
+export function StudentCourses({
+  slug,
+  userId,
+  courses,
+  manage,
+}: {
+  slug: string;
+  userId: string;
+  courses: StudentCourse[];
+  /** Выдавать, продлевать и отзывать доступ (раздел «Доступ»). */
+  manage: boolean;
+}) {
   const t = useTranslations("StudentCourses");
   const tCommon = useTranslations("Common");
   const [open, setOpen] = useState(false);
@@ -72,7 +83,7 @@ export function StudentCourses({ slug, userId, courses }: { slug: string; userId
       title={t("title")}
       description={t("description")}
       action={
-        <Dialog open={open} onOpenChange={change}>
+        !manage ? undefined : <Dialog open={open} onOpenChange={change}>
           <DialogTrigger asChild>
             <IconButton variant="primary" label={t("add")} icon={<Plus />} tooltip={false} />
           </DialogTrigger>
@@ -151,7 +162,7 @@ export function StudentCourses({ slug, userId, courses }: { slug: string; userId
               </div>
               <div className="flex flex-col gap-100 px-050 pb-050">
                 {course.personal ? (
-                  <AccessSource slug={slug} userId={userId} target={{ courseId: course.id }} title={t("personal")} row={course.personal} />
+                  <AccessSource slug={slug} userId={userId} target={{ courseId: course.id }} title={t("personal")} row={course.personal} manage={manage} />
                 ) : null}
                 {course.streams.map((stream) => (
                   <AccessSource
@@ -161,6 +172,7 @@ export function StudentCourses({ slug, userId, courses }: { slug: string; userId
                     target={{ streamId: stream.id }}
                     title={t("stream", { name: stream.name })}
                     row={stream.row}
+                    manage={manage}
                   />
                 ))}
               </div>

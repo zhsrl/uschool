@@ -1,6 +1,7 @@
 import "server-only";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
+import { adminHome, can, type Need } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 import type { Membership, School } from "@/lib/types";
 
@@ -41,11 +42,17 @@ export async function requireMember(slug: string, next?: string) {
   return { ...viewer, user: viewer.user, membership: viewer.membership };
 }
 
-export async function requireAdmin(slug: string) {
+/** Админ или сотрудник хотя бы с одним из прав. Иначе — в свой раздел или в кабинет студента. */
+export async function requirePermission(slug: string, ...need: Need[]) {
   const viewer = await requireMember(slug, `/${slug}/admin`);
-  if (viewer.membership.role !== "admin") redirect(`/${slug}/courses`);
+  if (!can(viewer.membership, ...need)) redirect(adminHome(slug, viewer.membership));
   return viewer;
 }
+
+/** Любой, у кого есть хоть что-то в админке. */
+export const requireStaff = (slug: string) => requirePermission(slug, "content", "students", "access");
+
+export const requireAdmin = (slug: string) => requirePermission(slug, "admin");
 
 /** Путь возврата принимаем только внутри той же школы (защита от открытого редиректа). */
 export function safeNext(slug: string, next: unknown): string | null {

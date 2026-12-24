@@ -26,7 +26,7 @@ export default async function SetPasswordPage({ params }: PageProps<"/[school]/s
       {mustChangePassword ? null : (
         <div>
           <LinkButton
-            href={membership?.role === "admin" ? `/${slug}/admin?tab=settings` : `/${slug}/courses`}
+            href={membership?.role === "admin" ? `/${slug}/admin?tab=settings` : membership?.role === "staff" ? `/${slug}/admin/settings` : `/${slug}/courses`}
             variant="ghost"
             size="s"
             direction="back"

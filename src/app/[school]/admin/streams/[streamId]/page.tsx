@@ -16,7 +16,8 @@ import { StreamMenu } from "@/components/app/stream-menu";
 import { PageHeader } from "@/components/patterns/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { requireAdmin } from "@/lib/tenant";
+import { can } from "@/lib/permissions";
+import { requirePermission } from "@/lib/tenant";
 import type { Course, Membership } from "@/lib/types";
 import { deleteStream, removeFromStream, saveStream, saveStreamEmails, setStreamCourses } from "../../actions";
 
@@ -24,7 +25,7 @@ const activeTab = "data-[state=active]:bg-primary data-[state=active]:text-on-pr
 
 export default async function StreamPage({ params }: PageProps<"/[school]/admin/streams/[streamId]">) {
   const { school: slug, streamId } = await params;
-  const { school, supabase } = await requireAdmin(slug);
+  const { school, supabase, membership } = await requirePermission(slug, "students");
   const { data: stream } = await supabase
     .from("streams")
     .select("id, name, code")
@@ -114,6 +115,7 @@ export default async function StreamPage({ params }: PageProps<"/[school]/admin/
                           slug={slug}
                           userId={student.user_id}
                           target={{ streamId }}
+                          manage={can(membership, "access")}
                           title={t("accessInStream")}
                           row={access.get(student.user_id) ?? { expires_at: null, revoked_at: null }}
                           removal={{ name: name ?? t("thisStudent"), remove: removeFromStream.bind(null, slug, streamId, student.user_id) }}

@@ -19,6 +19,7 @@ export function CourseCertificate({
   course,
   school,
   hasPro,
+  canSeePlans,
   issued,
   save,
   reissue,
@@ -27,6 +28,8 @@ export function CourseCertificate({
   course: Course;
   school: School;
   hasPro: boolean;
+  /** Тариф меняет только админ. */
+  canSeePlans: boolean;
   issued: IssuedCertificate[];
   save: (form: FormData) => Promise<ActionResult>;
   reissue: (id: string) => () => Promise<ActionResult>;
@@ -43,9 +46,11 @@ export function CourseCertificate({
           description={t("proText")}
           icon={<Lock />}
           action={
-            <Link href={`/${slug}/admin?tab=plan`} className="text-label-m underline">
-              {tCommon("seePlans")}
-            </Link>
+            canSeePlans ? (
+              <Link href={`/${slug}/admin?tab=plan`} className="text-label-m underline">
+                {tCommon("seePlans")}
+              </Link>
+            ) : undefined
           }
         />
       </Section>

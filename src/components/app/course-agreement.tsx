@@ -19,6 +19,7 @@ export function CourseAgreement({
   enabled,
   body,
   hasPro,
+  canSeePlans,
   accepted,
   unsigned,
   save,
@@ -27,6 +28,8 @@ export function CourseAgreement({
   enabled: boolean;
   body: string;
   hasPro: boolean;
+  /** Тариф меняет только админ. */
+  canSeePlans: boolean;
   accepted: AcceptedAgreement[];
   /** Студенты с доступом к курсу, не принявшие договор. */
   unsigned: UnsignedStudent[];
@@ -70,9 +73,11 @@ export function CourseAgreement({
             description={t("proText")}
             icon={<Lock />}
             action={
-              <Link href={`/${slug}/admin?tab=plan`} className="text-label-m underline">
-                {t("seePlans")}
-              </Link>
+              canSeePlans ? (
+                <Link href={`/${slug}/admin?tab=plan`} className="text-label-m underline">
+                  {t("seePlans")}
+                </Link>
+              ) : undefined
             }
           />
         </Section>

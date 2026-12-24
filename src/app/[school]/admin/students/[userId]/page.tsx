@@ -1,5 +1,5 @@
 import { FileText } from "lucide-react";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { CopyCode } from "@/components/app/copy-code";
 import { TextField } from "@/components/app/fields";
 import Link from "next/link";
@@ -9,22 +9,38 @@ import { ActionSwitch, ConfirmButton, ResetPasswordButton } from "@/components/a
 import { StudentLogins } from "@/components/app/student-logins";
 import { StudentProgress } from "@/components/app/student-progress";
 import { StudentCourses } from "@/components/app/student-courses";
+import { ExerciseAnswers } from "@/components/app/exercise-answers";
+import { SubmissionDetails } from "@/components/app/submission-details";
 import { Section } from "@/components/app/section";
 import { PageHeader } from "@/components/patterns/page-header";
 import { Crumbs } from "@/components/app/crumbs";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { lessonStatus } from "@/lib/schedule";
-import { requireAdmin } from "@/lib/tenant";
+import type { ExerciseType } from "@/lib/exercise";
+import { can } from "@/lib/permissions";
+import { DATE_LOCALES, lessonStatus } from "@/lib/schedule";
+import { requirePermission } from "@/lib/tenant";
 import { courseProgress, type LessonProgress } from "@/lib/progress";
 import type { Course, Lesson, Membership, Module } from "@/lib/types";
-import { removeStudent, resetStudentPassword, saveStudent, setStudentActive } from "../../actions";
+import { gradeEssay, removeStudent, resetStudentPassword, resetSubmission, saveStudent, setStudentActive } from "../../actions";
+
+type OutlineRow = {
+  lesson_id: string;
+  module_id: string;
+  course_id: string;
+  module_title: string;
+  module_sort_order: number;
+  title: string;
+  sort_order: number;
+  is_published: boolean;
+  available_from: string | null;
+};
 
 const activeTab = "data-[state=active]:bg-primary data-[state=active]:text-on-primary";
 
 export default async function StudentPage({ params }: PageProps<"/[school]/admin/students/[userId]">) {
   const { school: slug, userId } = await params;
-  const { school, supabase } = await requireAdmin(slug);
+  const { school, supabase, membership } = await requirePermission(slug, "students");
   const { data } = await supabase
     .from("school_memberships")
     .select("*")
@@ -71,11 +87,37 @@ export default async function StudentPage({ params }: PageProps<"/[school]/admin
     streams.filter((s) => s.courses.some((c) => c.id === courseId)).map((s) => ({ id: s.id, name: s.name, row: s.row }));
   // Всё, что студенту открыто: назначенное лично и курсы его потоков (отозванное и истёкшее тоже числится, но помечено).
   const available = new Set([...personal.keys(), ...streams.flatMap((s) => s.courses.map((c) => c.id))]);
-  const [modules, lessons, progress] = await Promise.all([
-    supabase.from("modules").select("*").eq("school_id", school.id).order("sort_order"),
-    supabase.from("lessons").select("*").eq("school_id", school.id).order("sort_order"),
+  // Модули и уроки — функцией: куратору нужны только названия, сами уроки ему закрыты.
+  const [outline, progress, submissions] = await Promise.all([
+    supabase.rpc("lesson_outline", { p_school: school.id }),
     supabase.from("lesson_progress").select("*").eq("school_id", school.id).eq("user_id", userId),
+    supabase
+      .from("exercise_submissions")
+      .select("exercise_id, review, score, max_score, created_at")
+      .eq("school_id", school.id)
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false }),
   ]);
+  const outlineRows = (outline.data ?? []) as OutlineRow[];
+  const modules = [
+    ...new Map(
+      outlineRows.map((row) => [
+        row.module_id,
+        { id: row.module_id, course_id: row.course_id, title: row.module_title, sort_order: row.module_sort_order } as Module,
+      ]),
+    ).values(),
+  ];
+  const lessons = outlineRows.map((row) => ({ ...row, id: row.lesson_id }) as unknown as Lesson);
+  const exerciseIds = (submissions.data ?? []).map((s) => s.exercise_id as string);
+  const [exerciseRows, contentRows] = exerciseIds.length
+    ? await Promise.all([
+        supabase.from("exercises").select("id, title, type").in("id", exerciseIds),
+        supabase.from("exercise_contents").select("exercise_id, content").in("exercise_id", exerciseIds),
+      ])
+    : [{ data: [] }, { data: [] }];
+  const exercises = new Map((exerciseRows.data ?? []).map((e) => [e.id as string, e as { id: string; title: string; type: ExerciseType }]));
+  const contents = new Map((contentRows.data ?? []).map((c) => [c.exercise_id as string, c.content as { parts?: string[]; gaps?: string[] }]));
+  const locale = await getLocale();
   const logins = await supabase
     .from("login_events")
     .select("ip, user_agent, created_at")
@@ -88,9 +130,9 @@ export default async function StudentPage({ params }: PageProps<"/[school]/admin
     .map((course) =>
       courseProgress(
         course,
-        (modules.data ?? []) as Module[],
+        modules,
         // Черновики и ещё не открытые уроки студент не видит — в успеваемость они не входят.
-        ((lessons.data ?? []) as Lesson[]).filter((lesson) => !lessonStatus(lesson)),
+        lessons.filter((lesson) => !lessonStatus(lesson)),
         (progress.data ?? []) as LessonProgress[],
       ),
     );
@@ -108,6 +150,7 @@ export default async function StudentPage({ params }: PageProps<"/[school]/admin
           <TabsTrigger value="courses" count={available.size} className={activeTab}>{t("access")}</TabsTrigger>
           <TabsTrigger value="streams" count={streams.length} className={activeTab}>{t("stream")}</TabsTrigger>
           <TabsTrigger value="progress" className={activeTab}>{t("progress")}</TabsTrigger>
+          <TabsTrigger value="works" count={exerciseIds.length} className={activeTab}>{t("works")}</TabsTrigger>
           <TabsTrigger value="logins" className={activeTab}>{t("logins")}</TabsTrigger>
         </TabsList>
 
@@ -148,6 +191,7 @@ export default async function StudentPage({ params }: PageProps<"/[school]/admin
           <StudentCourses
             slug={slug}
             userId={userId}
+            manage={can(membership, "access")}
             courses={((courses.data ?? []) as Course[]).map((course) => ({
               id: course.id,
               title: course.title,
@@ -191,6 +235,35 @@ export default async function StudentPage({ params }: PageProps<"/[school]/admin
 
         <TabsContent value="progress">
           <StudentProgress courses={report} failed={Boolean(progress.error)} />
+        </TabsContent>
+
+        <TabsContent value="works">
+          <ExerciseAnswers
+            items={(submissions.data ?? []).flatMap((s) => {
+              const exercise = exercises.get(s.exercise_id);
+              if (!exercise) return [];
+              return [
+                {
+                  id: exercise.id,
+                  name: exercise.title,
+                  email: "",
+                  score: s.score as number | null,
+                  max: s.max_score as number,
+                  date: new Date(s.created_at).toLocaleString(DATE_LOCALES[locale], { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Almaty" }),
+                  details: (
+                    <SubmissionDetails
+                      type={exercise.type}
+                      review={s.review}
+                      score={s.score}
+                      content={contents.get(exercise.id)}
+                      grade={gradeEssay.bind(null, slug, exercise.id, userId)}
+                    />
+                  ),
+                  reset: resetSubmission.bind(null, slug, exercise.id, userId),
+                },
+              ];
+            })}
+          />
         </TabsContent>
 
         <TabsContent value="logins">

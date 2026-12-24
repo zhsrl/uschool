@@ -5,9 +5,9 @@ import { notFound } from "next/navigation";
 import { ColumnsEditor } from "@/components/app/columns-editor";
 import { Crumbs } from "@/components/app/crumbs";
 import { LinkButton } from "@/components/app/fields";
-import { ColumnsDetails, ExerciseAnswers, GapsDetails, PairsDetails, QuizDetails, SentencesDetails, TrueFalseDetails, WordsDetails } from "@/components/app/exercise-answers";
+import { ExerciseAnswers } from "@/components/app/exercise-answers";
+import { SubmissionDetails } from "@/components/app/submission-details";
 import { EssayEditor } from "@/components/app/essay-editor";
-import { EssayGrade } from "@/components/app/essay-grade";
 import { GapsEditor } from "@/components/app/gaps-editor";
 import { PairsEditor } from "@/components/app/pairs-editor";
 import { QuizEditor } from "@/components/app/quiz-editor";
@@ -16,16 +16,16 @@ import { TrueFalseEditor } from "@/components/app/truefalse-editor";
 import { WordsEditor } from "@/components/app/words-editor";
 import { PageHeader } from "@/components/patterns/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { type Column, type ColumnsReview, type EssayReview, type ExerciseType, type GapsReview, type Pair, type PairsReview, type QuizQuestion, type QuizReview, type Sentence, type SentencesReview, type Statement, type TrueFalseReview, type Word, type WordsReview } from "@/lib/exercise";
+import { type Column, type ExerciseType, type Pair, type QuizQuestion, type Sentence, type Statement, type Word } from "@/lib/exercise";
 import { exerciseNumber } from "@/lib/exercise-number";
-import { requireAdmin } from "@/lib/tenant";
+import { requirePermission } from "@/lib/tenant";
 import { gradeEssay, resetSubmission, saveColumns, saveEssay, saveGaps, savePairs, saveQuiz, saveSentences, saveTrueFalse, saveWords } from "../../../../actions";
 
 const activeTab = "data-[state=active]:bg-primary data-[state=active]:text-on-primary";
 
 export default async function ExercisePage({ params }: PageProps<"/[school]/admin/lessons/[lessonId]/exercises/[exerciseId]">) {
   const { school: slug, lessonId, exerciseId } = await params;
-  const { school, supabase } = await requireAdmin(slug);
+  const { school, supabase } = await requirePermission(slug, "content");
   const [{ data: lesson }, { data: exercise }] = await Promise.all([
     supabase.from("lessons").select("id, title, module_id").eq("id", lessonId).eq("school_id", school.id).maybeSingle(),
     supabase.from("exercises").select("id, title, type").eq("id", exerciseId).eq("lesson_id", lessonId).eq("school_id", school.id).maybeSingle(),
@@ -134,33 +134,15 @@ export default async function ExercisePage({ params }: PageProps<"/[school]/admi
               score: s.score as number | null,
               max: s.max_score as number,
               date: new Date(s.created_at).toLocaleString(DATE_LOCALES[locale], { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Almaty" }),
-              details:
-                type === "words" ? (
-                  <WordsDetails review={s.review as WordsReview} />
-                ) : type === "sentences" ? (
-                  <SentencesDetails review={s.review as SentencesReview} />
-                ) : type === "essay" ? (
-                  <EssayGrade
-                    text={(s.review as EssayReview)[0]?.text ?? ""}
-                    comment={(s.review as EssayReview)[0]?.comment ?? ""}
-                    score={s.score as number | null}
-                    save={gradeEssay.bind(null, slug, exercise.id, s.user_id as string)}
-                  />
-                ) : type === "truefalse" ? (
-                  <TrueFalseDetails review={s.review as TrueFalseReview} />
-                ) : type === "gaps" ? (
-                  <GapsDetails
-                    review={s.review as GapsReview}
-                    parts={content?.content.parts as string[] | undefined}
-                    gaps={content?.content.gaps as string[] | undefined}
-                  />
-                ) : type === "columns" ? (
-                  <ColumnsDetails review={s.review as ColumnsReview} />
-                ) : type === "pairs" ? (
-                  <PairsDetails review={s.review as PairsReview} />
-                ) : (
-                  <QuizDetails review={s.review as QuizReview} />
-                ),
+              details: (
+                <SubmissionDetails
+                  type={type}
+                  review={s.review}
+                  score={s.score as number | null}
+                  content={content?.content as { parts?: string[]; gaps?: string[] } | undefined}
+                  grade={gradeEssay.bind(null, slug, exercise.id, s.user_id as string)}
+                />
+              ),
               progress: type !== "essay" && s.review.length < s.max_score ? t("answered", { done: s.review.length, total: s.max_score }) : undefined,
               reset: resetSubmission.bind(null, slug, exercise.id, s.user_id as string),
             }))}

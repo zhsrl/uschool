@@ -8,13 +8,13 @@ import { PageHeader } from "@/components/patterns/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { requireAdmin } from "@/lib/tenant";
+import { requirePermission } from "@/lib/tenant";
 import type { Course } from "@/lib/types";
 import { createItem } from "../actions";
 
 export default async function AdminCoursesPage({ params }: PageProps<"/[school]/admin/courses">) {
   const { school: slug } = await params;
-  const { school, supabase } = await requireAdmin(slug);
+  const { school, supabase } = await requirePermission(slug, "content");
   const { data, error } = await supabase.from("courses").select("*").eq("school_id", school.id).order("sort_order");
   if (error) throw new Error(error.message);
   const courses = data as Course[];

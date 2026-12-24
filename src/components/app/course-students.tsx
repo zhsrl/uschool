@@ -75,7 +75,18 @@ function Row({
 }
 
 /** В курсе — только те, кому он открыт; добавляют из диалога со всеми студентами школы. */
-export function CourseStudents({ slug, courseId, students }: { slug: string; courseId: string; students: CourseStudent[] }) {
+export function CourseStudents({
+  slug,
+  courseId,
+  students,
+  manage,
+}: {
+  slug: string;
+  courseId: string;
+  students: CourseStudent[];
+  /** Выдавать, продлевать и отзывать доступ (раздел «Доступ»). */
+  manage: boolean;
+}) {
   const t = useTranslations("CourseStudents");
   const [pending, start] = useTransition();
   const [busy, setBusy] = useState<string>();
@@ -100,6 +111,7 @@ export function CourseStudents({ slug, courseId, students }: { slug: string; cou
       <div className="flex items-center gap-100">
         {/* Поле лежит прямо на странице: bg-canvas слился бы с фоном. */}
         <SearchField className="bg-island" value={query} onChange={setQuery} />
+        {manage ? (
         <Dialog
           onOpenChange={(open) => {
             if (open) setTerm(FOREVER);
@@ -161,6 +173,7 @@ export function CourseStudents({ slug, courseId, students }: { slug: string; cou
             </DialogScroll>
           </DialogContent>
         </Dialog>
+        ) : null}
       </div>
       {found.length ? (
         <ul className="flex flex-col gap-100">
@@ -168,7 +181,7 @@ export function CourseStudents({ slug, courseId, students }: { slug: string; cou
             <Row key={student.id} student={student} surface="bg-island">
               <span className="flex flex-col items-end gap-100">
                 {student.personal ? (
-                  <AccessSource slug={slug} userId={student.id} target={{ courseId }} title={t("personal")} row={student.personal} />
+                  <AccessSource slug={slug} userId={student.id} target={{ courseId }} title={t("personal")} row={student.personal} manage={manage} />
                 ) : null}
                 {student.streams.map((stream) => (
                   <AccessSource
@@ -178,6 +191,7 @@ export function CourseStudents({ slug, courseId, students }: { slug: string; cou
                     target={{ streamId: stream.id }}
                     title={t("stream", { name: stream.name })}
                     row={stream.row}
+                    manage={manage}
                   />
                 ))}
               </span>

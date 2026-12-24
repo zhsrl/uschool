@@ -149,8 +149,45 @@
   "TeamPage": {
     "title": "Team",
     "description": "School staff and their roles",
-    "emptyTitle": "Coming soon",
-    "emptyText": "The team list will appear here."
+    "total": "Team members: {count}",
+    "add": "Add team member",
+    "new": "New team member",
+    "added": "Team member added",
+    "done": "Done",
+    "name": "Full name",
+    "role": "Role",
+    "sections": "Available sections",
+    "roles": {
+      "admin": "Administrator",
+      "methodist": "Course editor",
+      "curator": "Curator",
+      "accessManager": "Access manager",
+      "custom": "Custom role"
+    },
+    "roleHints": {
+      "admin": "Full access: team, school settings and plan",
+      "methodist": "Courses, lessons, exercises and certificates",
+      "curator": "Students, cohorts and grading",
+      "accessManager": "Grant, extend and revoke access, API integration",
+      "custom": "Pick the sections yourself"
+    },
+    "permissions": {
+      "content": "Courses",
+      "students": "Students and cohorts",
+      "access": "Access"
+    },
+    "you": "You",
+    "off": "Disabled",
+    "edit": "Edit: {name}",
+    "active": "School access",
+    "activeHint": "Turn off to temporarily close the admin area and courses.",
+    "resetPassword": "Issue a new password",
+    "givePassword": "Give them this temporary password: they will set their own at sign-in",
+    "remove": "Remove from team",
+    "removeTitle": "Remove {name} from the team?",
+    "removeText": "Their rights in this school are removed. The account itself is kept.",
+    "created": "Account created",
+    "linked": "The account already existed: added to the team, password unchanged"
   },
   "AccountMenu": {
     "school": "School",
@@ -158,7 +195,8 @@
     "studentArea": "Student area",
     "signOut": "Sign out",
     "plan": "{name} plan",
-    "planExpired": "{name} plan, expired"
+    "planExpired": "{name} plan, expired",
+    "settings": "Settings"
   },
   "Auth": {
     "signInTitle": "Sign in",
@@ -835,7 +873,8 @@
     "noStreamCourses": "This group has no courses yet.",
     "noStreams": "The student isn't in any group.",
     "studentId": "Student ID",
-    "copyId": "Copy ID"
+    "copyId": "Copy ID",
+    "works": "Work"
   },
   "Streams": {
     "title": "Groups",
@@ -1203,7 +1242,16 @@
     "studentNotInSchool": "The student is not in this school",
     "accessMissing": "There is no access",
     "accessAddPositive": "The extension must be positive",
-    "tooManyKeys": "Too many keys: revoke the ones you do not need (10 at most)"
+    "tooManyKeys": "Too many keys: revoke the ones you do not need (10 at most)",
+    "staffAdminOnly": "Administrator rights required",
+    "selfRole": "You can't change your own role or access",
+    "staffMissing": "Team member not found in this school",
+    "unknownRole": "Unknown role",
+    "needSection": "Pick at least one section",
+    "isStudent": "This is a student of the school. A team member needs a different email.",
+    "noStaffGiven": "No team member specified",
+    "ownPassword": "Change your own password in settings",
+    "sharedStaff": "This account is used outside your school too: only its owner can change the password"
   },
   "Ui": {
     "close": "Close",

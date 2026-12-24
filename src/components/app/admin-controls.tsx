@@ -128,12 +128,12 @@ export function ConfirmDialog({
 }
 
 /** Начальный пароль школы: студент обязан сменить его при первом входе. */
-export function PasswordNotice({ password }: { password: string }) {
+export function PasswordNotice({ password, title }: { password: string; title?: string }) {
   const t = useTranslations("Manage");
   return (
     <Alert
       tone="warning"
-      title={t("givePassword")}
+      title={title ?? t("givePassword")}
       action={
         <Button
           variant="secondary"
@@ -149,7 +149,15 @@ export function PasswordNotice({ password }: { password: string }) {
   );
 }
 
-export function ResetPasswordButton({ action }: { action: () => Promise<ActionResult> }) {
+export function ResetPasswordButton({
+  action,
+  label,
+  noticeTitle,
+}: {
+  action: () => Promise<ActionResult>;
+  label?: string;
+  noticeTitle?: string;
+}) {
   const t = useTranslations("Manage");
   const [password, setPassword] = useState<string>();
   const [pending, start] = useTransition();
@@ -166,9 +174,9 @@ export function ResetPasswordButton({ action }: { action: () => Promise<ActionRe
           })
         }
       >
-        {t("reset")}
+        {label ?? t("reset")}
       </Button>
-      {password ? <PasswordNotice password={password} /> : null}
+      {password ? <PasswordNotice password={password} title={noticeTitle} /> : null}
     </div>
   );
 }

@@ -1111,3 +1111,160 @@ select revoke_api_key(:'key_id');
 reset role;
 select t.check_count('ключи: отозванный не проходит', format('select * from verify_api_key(%L)', :'HASH1'), 0);
 select t.check_count('ключи: отзыв записан', 'select 1 from school_api_keys where revoked_at is not null', 1);
+
+-- ── команда: права сотрудников ──
+-- отдельная школа, чтобы не зависеть от состояния предыдущих проверок
+reset role;
+\set T 'cccccccc-0000-0000-0000-000000000000'
+\set boss '30000000-0000-0000-0000-000000000001'
+\set method '30000000-0000-0000-0000-000000000002'
+\set curator '30000000-0000-0000-0000-000000000003'
+\set manager '30000000-0000-0000-0000-000000000004'
+\set pupil '30000000-0000-0000-0000-000000000005'
+\set pupil2 '30000000-0000-0000-0000-000000000006'
+\set TC 'c3000000-0000-0000-0000-000000000001'
+\set TM 'd3000000-0000-0000-0000-000000000001'
+\set TL 'e3000000-0000-0000-0000-000000000001'
+\set TS '53000000-0000-0000-0000-000000000001'
+insert into auth.users (id, email, password) values
+  (:'boss', 'boss@c.test', 'x'), (:'method', 'method@c.test', 'x'), (:'curator', 'curator@c.test', 'x'),
+  (:'manager', 'manager@c.test', 'x'), (:'pupil', 'pupil@c.test', 'x'), (:'pupil2', 'pupil2@c.test', 'x');
+insert into schools (id, slug, name) values (:'T', 'gamma', 'Школа Гамма');
+insert into school_memberships (school_id, user_id, role, permissions, full_name) values
+  (:'T', :'boss', 'admin', '{}', 'Админ'),
+  (:'T', :'method', 'staff', '{content}', 'Методист'),
+  (:'T', :'curator', 'staff', '{students}', 'Куратор'),
+  (:'T', :'manager', 'staff', '{access}', 'Менеджер'),
+  (:'T', :'pupil', 'student', '{}', 'Ученик'),
+  (:'T', :'pupil2', 'student', '{}', 'Второй');
+insert into courses (id, school_id, title, is_published) values (:'TC', :'T', 'Курс Гаммы', true);
+insert into modules (id, school_id, course_id, title) values (:'TM', :'T', :'TC', 'Модуль');
+insert into lessons (id, school_id, module_id, title, video_provider, is_published) values (:'TL', :'T', :'TM', 'Черновик урока', 'youtube', false);
+insert into lesson_videos (lesson_id, school_id, video_url) values (:'TL', :'T', 'https://youtu.be/aqz-KE-bpKQ');
+insert into streams (id, school_id, name) values (:'TS', :'T', 'Поток Гаммы');
+insert into school_secrets (school_id, initial_password) values (:'T', 'Start-2026');
+insert into course_enrollments (school_id, course_id, user_id) values (:'T', :'TC', :'pupil');
+insert into storage.objects values ('school-assets', :'T' || '/logo/a.png'), ('school-assets', :'T' || '/courses/c.png'),
+  ('lesson-files', :'T' || '/' || :'TL' || '/n.pdf');
+
+select t.denied('команда: права только у сотрудника', format('update school_memberships set permissions = %L where user_id = %L', '{content}', :'pupil'));
+select t.denied('команда: сотрудник без прав не бывает', format('update school_memberships set permissions = %L where user_id = %L', '{}', :'method'));
+select t.denied('команда: неизвестное право', format('update school_memberships set permissions = %L where user_id = %L', '{admin}', :'method'));
+
+-- методист
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'method', false);
+select t.check_count('методист: видит черновой урок и видео', 'select 1 from lessons l join lesson_videos v on v.lesson_id = l.id', 1);
+insert into courses (school_id, title) values (:'T', 'Новый курс');
+select t.check_count('методист: создаёт курс', format('select * from courses where school_id = %L', :'T'), 2);
+select save_exercise(:'TL', null, 'Тест', '{"questions":[{"id":"q","text":"?","options":[{"id":"a","text":"1","correct":true}]}]}');
+select t.check_count('методист: создаёт упражнение', 'select * from exercise_contents where school_id = ' || quote_literal(:'T'), 1);
+select save_agreement(:'TC', false, 'Текст договора');
+select t.check_count('методист: пишет договор', 'select * from agreement_versions where school_id = ' || quote_literal(:'T'), 1);
+update courses set certificate_director = 'Директор' where id = :'TC';
+select t.check_count('методист: настраивает сертификат', 'select 1 from courses where certificate_director = $$Директор$$', 1);
+select t.check_count('методист: Storage — обложки и файлы уроков, без логотипа', 'select * from storage.objects where name like ' || quote_literal(:'T' || '%'), 2);
+select t.denied('методист: не пишет логотип в Storage', format('insert into storage.objects values (%L, %L)', 'school-assets', :'T' || '/logo/evil.png'));
+select t.check_count('методист: видит студентов, но не команду', 'select * from school_memberships where school_id = ' || quote_literal(:'T'), 3);
+select t.denied('методист: не правит студента', format('update school_memberships set is_active = false where user_id = %L', :'pupil'));
+select t.denied('методист: не выдаёт доступ', format('select grant_access(%L, %L)', :'pupil2', :'TC'));
+select t.denied('методист: не создаёт поток', format('insert into streams (school_id, name) values (%L, %L)', :'T', 'x'));
+select t.denied('методист: не видит начальный пароль', 'select 1 from school_secrets where school_id = ' || quote_literal(:'T') || ' for update');
+select t.check_count('методист: начальный пароль не читает', 'select * from school_secrets', 0);
+select t.denied('методист: не переименовывает школу', format('update schools set name = %L where id = %L', 'x', :'T'));
+select t.check_count('методист: тариф и ключи не читает', 'select 1 from school_plans union all select 1 from school_api_keys', 0);
+select t.check_count('методист: расход лимитов читает', format('select * from school_usage(%L)', :'T'), 1);
+select t.denied('методист: не назначает себя админом', format('select set_staff(%L, %L, %L, null, %L)', :'T', :'method', 'admin', 'x'));
+select t.denied('методист: не меняет свои права напрямую', format('update school_memberships set permissions = %L where user_id = %L', '{content,students,access}', :'method'));
+select t.denied('методист: чужая школа закрыта', format('insert into courses (school_id, title) values (%L, %L)', 'aaaaaaaa-0000-0000-0000-000000000000', 'x'));
+
+-- куратор
+select set_config('request.jwt.claim.sub', :'curator', false);
+select t.check_count('куратор: видит названия курсов', 'select * from courses where school_id = ' || quote_literal(:'T'), 2);
+select t.check_count('куратор: уроки, видео и модули закрыты', 'select id from lessons union all select lesson_id from lesson_videos union all select id from modules', 0);
+select t.check_count('куратор: названия уроков для прогресса', format('select * from lesson_outline(%L)', :'T'), 1);
+select t.check_count('куратор: читает упражнения и ответы', 'select 1 from exercises e join exercise_contents c on c.exercise_id = e.id', 1);
+select t.denied('куратор: не меняет упражнения', 'update exercises set title = $$x$$');
+select t.denied('куратор: не создаёт курс', format('insert into courses (school_id, title) values (%L, %L)', :'T', 'x'));
+select t.denied('куратор: не удаляет курс', format('delete from courses where id = %L', :'TC'));
+select t.check_count('куратор: Storage закрыт', 'select * from storage.objects', 0);
+insert into streams (school_id, name) values (:'T', 'Поток куратора');
+insert into stream_courses (stream_id, school_id, course_id) values (:'TS', :'T', :'TC');
+select t.check_count('куратор: создаёт поток', format('select * from streams where school_id = %L', :'T'), 2);
+select t.check_count('куратор: приглашает в поток', format('select 1 where save_stream_invites(%L, array[%L, %L]) = 1', :'TS', 'pupil2@c.test', 'method@c.test'), 1);
+select t.check_count('куратор: сотрудник в состав потока не попадает', format('select * from stream_members where stream_id = %L', :'TS'), 1);
+update school_memberships set full_name = 'Ученица' where user_id = :'pupil';
+select t.check_count('куратор: правит студента', 'select * from school_memberships where full_name = $$Ученица$$', 1);
+select t.denied('куратор: не делает студента админом', format('update school_memberships set role = %L where user_id = %L', 'admin', :'pupil'));
+select t.denied('куратор: не трогает сотрудников и админа', 'delete from school_memberships where role <> $$student$$');
+select t.denied('куратор: не выдаёт доступ по сроку', format('select grant_access(%L, %L)', :'pupil2', :'TC'));
+select t.denied('куратор: не отзывает доступ', format('select revoke_access(%L, %L)', :'pupil', :'TC'));
+select t.check_count('куратор: видит доступы студентов', 'select * from course_enrollments where school_id = ' || quote_literal(:'T'), 1);
+select t.check_count('куратор: журнал доступа не видит', 'select * from access_events', 0);
+select t.check_count('куратор: начальный пароль напрямую не читает', 'select * from school_secrets', 0);
+delete from school_memberships where user_id = :'pupil2';
+select t.check_count('куратор: удаляет студента', 'select * from school_memberships where school_id = ' || quote_literal(:'T') || ' and role = $$student$$', 1);
+
+-- менеджер доступа
+select set_config('request.jwt.claim.sub', :'manager', false);
+select grant_access(:'pupil', :'TC', null, now() + interval '5 days');
+select t.check_count('менеджер: выдаёт доступ и видит журнал', 'select * from access_events where school_id = ' || quote_literal(:'T'), 1);
+select revoke_access(:'pupil', :'TC');
+select t.check_count('менеджер: отзывает доступ', 'select * from course_enrollments where revoked_at is not null and school_id = ' || quote_literal(:'T'), 1);
+select t.check_count('менеджер: видит курсы, потоки и студента', 'select id from courses where id = ' || quote_literal(:'TC') || ' union all select id from streams where id = ' || quote_literal(:'TS') || ' union all select user_id from school_memberships where role = $$student$$', 3);
+select t.check_count('менеджер: уроки, работы, входы и приглашения закрыты', 'select id from lessons union all select exercise_id from exercise_submissions union all select user_id from login_events union all select stream_id from stream_invites', 0);
+select t.check_count('менеджер: названий уроков нет', format('select * from lesson_outline(%L)', :'T'), 0);
+select t.denied('менеджер: не правит студента', format('update school_memberships set is_active = false where user_id = %L', :'pupil'));
+select t.denied('менеджер: не меняет поток', format('delete from streams where id = %L', :'TS'));
+select create_api_key(:'T', 'Бот менеджера', 'webhook', repeat('c', 64), 'abcd') as staff_key \gset
+select t.check_count('менеджер: создаёт и видит API-ключ', 'select id from school_api_keys where school_id = ' || quote_literal(:'T'), 1);
+select set_config('request.jwt.claim.sub', :'curator', false);
+select t.check_count('куратор: API-ключи не видит', 'select id from school_api_keys', 0);
+select t.denied('куратор: не создаёт API-ключ', format('select create_api_key(%L, %L, %L, %L, %L)', :'T', 'x', 'webhook', repeat('d', 64), 'abcd'));
+select t.denied('куратор: не отзывает API-ключ', format('select revoke_api_key(%L)', :'staff_key'));
+select set_config('request.jwt.claim.sub', :'manager', false);
+select revoke_api_key(:'staff_key');
+select t.check_count('менеджер: отзывает API-ключ', 'select id from school_api_keys where revoked_at is not null and school_id = ' || quote_literal(:'T'), 1);
+select t.check_count('менеджер: has_permission только своё', format('select 1 where has_permission(%L, %L) and not has_permission(%L, %L) and not has_permission(%L, %L)', :'T', 'access', :'T', 'students', :'T', 'admin'), 1);
+
+-- отключённый сотрудник, временный пароль и заблокированная школа
+reset role;
+update profiles set must_change_password = true where id in (:'method', :'boss');
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'method', false);
+select t.check_count('временный пароль: сотрудник прав не имеет', 'select * from lessons', 0);
+select set_config('request.jwt.claim.sub', :'boss', false);
+select t.check_count('временный пароль: админ прав не имеет', 'select * from school_secrets', 0);
+reset role;
+update profiles set must_change_password = false where id in (:'method', :'boss');
+insert into school_blocks (school_id) values (:'T');
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'method', false);
+select t.check_count('блокировка школы закрывает сотрудника', 'select * from lessons', 0);
+reset role;
+delete from school_blocks where school_id = :'T';
+
+-- управление командой
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'boss', false);
+select t.check_count('админ видит всю команду', 'select * from school_memberships where school_id = ' || quote_literal(:'T') || ' and role <> $$student$$', 4);
+select t.denied('админ не меняет свою роль', format('select set_staff(%L, %L, %L, %L, %L)', :'T', :'boss', 'staff', '{content}', 'x'));
+select t.denied('админ не отключает себя', format('select set_staff_active(%L, %L, false)', :'T', :'boss'));
+select t.denied('админ не удаляет себя', format('select remove_staff(%L, %L)', :'T', :'boss'));
+select t.denied('студента через команду не повысить', format('select set_staff(%L, %L, %L, null, %L)', :'T', :'pupil', 'admin', 'x'));
+select t.denied('сотрудника не сделать студентом', format('select set_staff(%L, %L, %L, null, %L)', :'T', :'method', 'student', 'x'));
+select t.denied('сотрудник без разделов не сохраняется', format('select set_staff(%L, %L, %L, %L, %L)', :'T', :'method', 'staff', '{}', 'x'));
+select t.denied('команда чужой школы недоступна', format('select remove_staff(%L, %L)', 'aaaaaaaa-0000-0000-0000-000000000000', '10000000-0000-0000-0000-000000000001'));
+select set_staff(:'T', :'method', 'staff', '{students,content,content}', 'Методист и куратор');
+select t.check_count('свой набор прав без дублей', format('select 1 from school_memberships where user_id = %L and permissions = %L', :'method', '{content,students}'), 1);
+select set_staff(:'T', :'curator', 'admin', null, 'Второй админ');
+select t.check_count('админ назначает второго админа', format('select 1 from school_memberships where user_id = %L and role = %L and permissions = %L', :'curator', 'admin', '{}'), 1);
+select set_config('request.jwt.claim.sub', :'curator', false);
+select set_staff_active(:'T', :'boss', false);
+select t.check_count('другой админ отключает первого', format('select 1 from school_memberships where user_id = %L and not is_active', :'boss'), 1);
+select set_config('request.jwt.claim.sub', :'boss', false);
+select t.denied('отключённый админ командой не управляет', format('select remove_staff(%L, %L)', :'T', :'curator'));
+select set_config('request.jwt.claim.sub', :'curator', false);
+select remove_staff(:'T', :'manager');
+select t.check_count('сотрудник удалён из школы', format('select 1 from school_memberships where user_id = %L', :'manager'), 0);
+reset role;

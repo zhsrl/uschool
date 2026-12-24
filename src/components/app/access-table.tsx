@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Search } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { AccessActions, useAccessLabel } from "@/components/app/access-source";
 import { StudentAvatar } from "@/components/app/student-avatar";
 import { Badge } from "@/components/ui/badge";
@@ -31,8 +31,29 @@ export type AccessEntry = {
 
 const ALL = "all";
 
+/** Студент в строке: ссылкой на карточку или просто текстом. */
+function Student({ href, children }: { href: string | null; children: ReactNode }) {
+  const className = "flex items-center gap-150";
+  return href ? (
+    <Link href={href} className={className}>
+      {children}
+    </Link>
+  ) : (
+    <span className={className}>{children}</span>
+  );
+}
+
 /** Все доступы школы: поиск по студенту, фильтры по источнику и статусу, «Продлить» и «Отозвать» в строке. */
-export function AccessTable({ slug, rows }: { slug: string; rows: AccessEntry[] }) {
+export function AccessTable({
+  slug,
+  rows,
+  studentLinks,
+}: {
+  slug: string;
+  rows: AccessEntry[];
+  /** Карточка студента открывается только с разделом «Студенты». */
+  studentLinks: boolean;
+}) {
   const t = useTranslations("AccessPage");
   const label = useAccessLabel();
   const [query, setQuery] = useState("");
@@ -91,13 +112,13 @@ export function AccessTable({ slug, rows }: { slug: string; rows: AccessEntry[] 
               return (
                 <TableRow key={row.key}>
                   <TableCell>
-                    <Link href={`/${slug}/admin/students/${row.userId}`} className="flex items-center gap-150">
+                    <Student href={studentLinks ? `/${slug}/admin/students/${row.userId}` : null}>
                       <StudentAvatar name={row.name} />
                       <span className="min-w-0">
                         <span className="block">{row.name || row.email}</span>
                         {row.name ? <span className="block text-body-s text-text-muted">{row.email}</span> : null}
                       </span>
-                    </Link>
+                    </Student>
                   </TableCell>
                   <TableCell>
                     <span className="block">{row.title}</span>

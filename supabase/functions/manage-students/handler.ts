@@ -19,17 +19,14 @@ export async function manageStudents(body: Record<string, unknown>, deps: Deps):
   const schoolId = text(body.schoolId, 36);
   if (!UUID.test(schoolId)) return json({ error: "Не указана школа" }, 400);
 
-  const { data: caller } = await userClient
-    .from("school_memberships")
-    .select("role, is_active")
-    .eq("school_id", schoolId)
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (caller?.role !== "admin" || !caller.is_active) return json({ error: "Нет прав администратора этой школы" }, 403);
-
   const { data: blocked, error: blockedError } = await userClient.rpc("is_school_blocked", { p_school: schoolId });
   if (blockedError) throw blockedError;
   if (blocked) return json({ error: "Школа приостановлена. Обратитесь в поддержку uschool." }, 403);
+
+  // Админ или сотрудник с разделом «Студенты»: права считает база от имени вызывающего.
+  const { data: allowed, error: allowedError } = await userClient.rpc("has_permission", { p_school: schoolId, p_permission: "students" });
+  if (allowedError) throw allowedError;
+  if (!allowed) return json({ error: "Нет прав администратора этой школы" }, 403);
 
   if (body.action === "add") return addStudent(body, schoolId, deps);
 
@@ -45,7 +42,7 @@ export async function manageStudents(body: Record<string, unknown>, deps: Deps):
     const here = memberships.find((m: { school_id: string }) => m.school_id === schoolId);
     if (here?.role !== "student") return json({ error: "Студент не найден в этой школе" }, 404);
 
-    // Админ одной школы не должен получать доступ к аккаунту, которым пользуются в других.
+    // Школа не должна получать доступ к аккаунту, которым пользуются в других.
     const { data: target } = await adminClient.auth.admin.getUserById(userId);
     if (memberships.length > 1 || target.user?.app_metadata?.created_by_school !== schoolId) {
       return json(

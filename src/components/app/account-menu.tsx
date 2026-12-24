@@ -1,6 +1,6 @@
 "use client";
 
-import { GraduationCap, LogOut, School } from "lucide-react";
+import { GraduationCap, LogOut, School, Settings } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { type ReactElement, useState, useTransition } from "react";
@@ -18,11 +18,13 @@ const PLAN: Record<Plan, { name: string; tone: BadgeTone }> = {
 /** Аватар школы внизу бокового меню админки: кабинет студента, настройки школы и выход. Справа — действующий тариф. */
 export function AccountMenu({
   slug,
+  isAdmin,
   schoolName,
   signOut,
   plan,
 }: {
   slug: string;
+  isAdmin: boolean;
   schoolName: string;
   signOut: () => Promise<void>;
   plan: Pick<PlanUsage, "plan" | "state"> | null;
@@ -73,7 +75,8 @@ export function AccountMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent>
           {link(`/${slug}/courses`, <GraduationCap />, t("studentArea"))}
-          {link(`/${slug}/admin`, <School />, t("school"))}
+          {/* Настройки школы — только админу; сотруднику вместо них личные. */}
+          {isAdmin ? link(`/${slug}/admin`, <School />, t("school")) : link(`/${slug}/admin/settings`, <Settings />, t("settings"))}
           <DropdownMenuItem disabled={pending} onSelect={() => start(signOut)}>
             <LogOut />
             {t("signOut")}

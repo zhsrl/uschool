@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { invoke } from "@/lib/functions";
+import { adminHome } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { getViewer, safeNext } from "@/lib/tenant";
 import type { ActionResult } from "@/lib/types";
@@ -28,7 +29,7 @@ export async function signIn(slug: string, form: FormData): Promise<ActionResult
   const { data: school } = await supabase.rpc("get_school_public", { p_slug: slug });
   const { data: membership } = await supabase
     .from("school_memberships")
-    .select("role, is_active")
+    .select("role, permissions, is_active")
     .eq("school_id", school?.[0]?.id)
     .eq("user_id", data.user.id)
     .maybeSingle();
@@ -45,7 +46,7 @@ export async function signIn(slug: string, form: FormData): Promise<ActionResult
   // Начальный пароль школы или первый вход: сначала экран «Новый пароль».
   const { data: profile } = await supabase.from("profiles").select("must_change_password").eq("id", data.user.id).maybeSingle();
   if (profile?.must_change_password) redirect(`/${slug}/set-password`);
-  redirect(safeNext(slug, form.get("next")) ?? `/${slug}/${membership.role === "admin" ? "admin" : "courses"}`);
+  redirect(safeNext(slug, form.get("next")) ?? adminHome(slug, membership));
 }
 
 /** Регистрация по коду потока. Проверки делает функция account; после неё сразу входим. */
@@ -98,5 +99,5 @@ export async function setPassword(slug: string, form: FormData): Promise<ActionR
   // Пароль меняет функция: она запрещает начальный пароль и снимает флаг обязательной смены.
   const result = await invoke<{ ok: true }>(supabase, "account", { action: "change_password", schoolId: school.id, password });
   if ("error" in result) return result;
-  redirect(`/${slug}/${membership.role === "admin" ? "admin" : "courses"}`);
+  redirect(adminHome(slug, membership));
 }

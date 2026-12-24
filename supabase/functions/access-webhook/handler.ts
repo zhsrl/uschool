@@ -91,7 +91,7 @@ async function ensureStudent(
       .eq("user_id", profile.id)
       .maybeSingle();
     if (member) {
-      if (member.role !== "student") return bad("Этот email принадлежит администратору школы: доступ ему не выдаётся", 409);
+      if (member.role !== "student") return bad("Этот email принадлежит сотруднику школы: доступ ему не выдаётся", 409);
       let password: string | undefined;
       if (profile.must_change_password) {
         const { data: auth } = await adminClient.auth.admin.getUserById(profile.id);

@@ -4,14 +4,15 @@ import { AccessTable, type AccessEntry } from "@/components/app/access-table";
 import { ApiKeys, type ApiKey } from "@/components/app/api-keys";
 import { PageHeader } from "@/components/patterns/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { requireAdmin } from "@/lib/tenant";
+import { can } from "@/lib/permissions";
+import { requirePermission } from "@/lib/tenant";
 
 const activeTab = "data-[state=active]:bg-primary data-[state=active]:text-on-primary";
 type Source = "manual" | "webhook" | "mcp";
 
 export default async function AccessPage({ params }: PageProps<"/[school]/admin/access">) {
   const { school: slug } = await params;
-  const { school, supabase } = await requireAdmin(slug);
+  const { school, supabase, membership } = await requirePermission(slug, "access");
   const t = await getTranslations("AccessPage");
 
   const [enrollments, members, courses, streams, memberships, events, keys] = await Promise.all([
@@ -90,7 +91,7 @@ export default async function AccessPage({ params }: PageProps<"/[school]/admin/
           <TabsTrigger value="connect" className={activeTab}>{t("connectTab")}</TabsTrigger>
         </TabsList>
         <TabsContent value="access">
-          <AccessTable slug={slug} rows={rows} />
+          <AccessTable slug={slug} rows={rows} studentLinks={can(membership, "students")} />
         </TabsContent>
         <TabsContent value="log">
           <AccessLog events={log} />

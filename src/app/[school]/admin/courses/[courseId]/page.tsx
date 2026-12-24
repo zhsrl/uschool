@@ -21,8 +21,9 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Switch } from "@/components/ui/switch";
 import { Crumbs } from "@/components/app/crumbs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { can } from "@/lib/permissions";
 import { formatOpening, lessonStatus } from "@/lib/schedule";
-import { requireAdmin } from "@/lib/tenant";
+import { requirePermission } from "@/lib/tenant";
 import type { Course, Lesson, Membership, Module, PlanUsage } from "@/lib/types";
 import { createItem, deleteItem, reissueCertificate, reorderItems, saveAgreement, saveCertificate, saveCourse, saveImage, saveLesson, saveModule } from "../../actions";
 
@@ -30,7 +31,9 @@ const activeTab = "data-[state=active]:bg-primary data-[state=active]:text-on-pr
 
 export default async function AdminCoursePage({ params }: PageProps<"/[school]/admin/courses/[courseId]">) {
   const { school: slug, courseId } = await params;
-  const { school, supabase } = await requireAdmin(slug);
+  const { school, supabase, membership } = await requirePermission(slug, "content");
+  // Состав курса — дело кураторов и менеджеров доступа; выдаёт доступ только второй.
+  const showStudents = can(membership, "students", "access");
   const { data } = await supabase.from("courses").select("*").eq("id", courseId).eq("school_id", school.id).maybeSingle();
   if (!data) notFound();
   const course = data as Course;
@@ -187,16 +190,20 @@ export default async function AdminCoursePage({ params }: PageProps<"/[school]/a
 
       <Tabs defaultValue="modules" className="flex flex-col gap-150">
         <TabsList aria-label={t("sections")} width="full" className="bg-island [&_.indicator]:bg-primary">
-          <TabsTrigger value="students" count={students.filter((s) => hasAccess(s.user_id)).length} className={activeTab}>{t("students")}</TabsTrigger>
+          {showStudents ? (
+            <TabsTrigger value="students" count={students.filter((s) => hasAccess(s.user_id)).length} className={activeTab}>{t("students")}</TabsTrigger>
+          ) : null}
           <TabsTrigger value="modules" count={modules.length} className={activeTab}>{t("modules")}</TabsTrigger>
           <TabsTrigger value="agreement" className={activeTab}>{t("agreement")}</TabsTrigger>
           <TabsTrigger value="certificate" className={activeTab}>{t("certificate")}</TabsTrigger>
         </TabsList>
 
+        {showStudents ? (
         <TabsContent value="students">
           <CourseStudents
             slug={slug}
             courseId={course.id}
+            manage={can(membership, "access")}
             students={students.map((student) => {
               const email = emails.get(student.user_id) ?? "";
               return {
@@ -216,6 +223,7 @@ export default async function AdminCoursePage({ params }: PageProps<"/[school]/a
             })}
           />
         </TabsContent>
+        ) : null}
 
         <TabsContent value="modules" className="flex flex-col gap-150">
           <div className="flex justify-end">
@@ -279,6 +287,7 @@ export default async function AdminCoursePage({ params }: PageProps<"/[school]/a
             enabled={course.agreement_enabled}
             body={versions?.[0]?.body ?? ""}
             hasPro={usage?.has_pro !== false}
+            canSeePlans={membership.role === "admin"}
             accepted={accepted}
             unsigned={students
               .filter((s) => s.is_active && hasAccess(s.user_id) && !signed.has(s.user_id))
@@ -293,6 +302,7 @@ export default async function AdminCoursePage({ params }: PageProps<"/[school]/a
             course={course}
             school={school}
             hasPro={usage?.has_pro !== false}
+            canSeePlans={membership.role === "admin"}
             issued={certificates ?? []}
             save={saveCertificate.bind(null, slug, course.id)}
             reissue={(id) => reissueCertificate.bind(null, slug, course.id, id)}

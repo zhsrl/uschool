@@ -43,7 +43,8 @@ export function VideoForm({
   status: KinescopeStatus | null;
   /** Kinescope подключён: можно загружать файлы. */
   uploadReady: boolean;
-  settingsHref: string;
+  /** null — настройки школы сотруднику закрыты. */
+  settingsHref: string | null;
   saveLink: (form: FormData) => Promise<ActionResult>;
   startUpload: (file: { name: string; size: number; type: string }) => Promise<{ error: string } | { endpoint: string }>;
   refresh: () => Promise<{ error: string } | { status: KinescopeStatus }>;
@@ -161,9 +162,11 @@ export function VideoForm({
         </>
       ) : !uploadReady ? (
         <Alert tone="warning" title={t("notConnected")}>
-          <Link href={settingsHref} className="underline">
-            {t("openSettings")}
-          </Link>
+          {settingsHref ? (
+            <Link href={settingsHref} className="underline">
+              {t("openSettings")}
+            </Link>
+          ) : null}
         </Alert>
       ) : (
         <div className="flex flex-col gap-150">

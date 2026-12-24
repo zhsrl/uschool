@@ -45,12 +45,15 @@ export function AccessActions({
   target,
   row,
   removal,
+  manage = true,
 }: {
   slug: string;
   userId: string;
   target: AccessTarget;
   row: AccessRow;
   removal?: Removal;
+  /** Можно менять срок и отзывать (раздел «Доступ»). Удаление из потока от этого не зависит. */
+  manage?: boolean;
 }) {
   const t = useTranslations("AccessTerm");
   const tCommon = useTranslations("Common");
@@ -70,6 +73,8 @@ export function AccessActions({
     }
   }
 
+  if (!manage && !removal) return null;
+
   return (
     <div className="flex items-center gap-050">
       {removal ? (
@@ -79,17 +84,21 @@ export function AccessActions({
               <IconButton size="s" label={tCommon("actions")} icon={<Ellipsis />} loading={pending} tooltip={false} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => setOpen(true)}>
-                <CalendarPlus />
-                {state === "revoked" ? t("restore") : t("extend")}
-              </DropdownMenuItem>
-              {state === "revoked" ? null : (
-                <DropdownMenuItem onSelect={revoke}>
-                  <Ban />
-                  {t("revoke")}
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuSeparator />
+              {manage ? (
+                <>
+                  <DropdownMenuItem onSelect={() => setOpen(true)}>
+                    <CalendarPlus />
+                    {state === "revoked" ? t("restore") : t("extend")}
+                  </DropdownMenuItem>
+                  {state === "revoked" ? null : (
+                    <DropdownMenuItem onSelect={revoke}>
+                      <Ban />
+                      {t("revoke")}
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuSeparator />
+                </>
+              ) : null}
               <DropdownMenuItem variant="danger" onSelect={() => setConfirm(true)}>
                 <Trash2 />
                 {tCohort("removeFrom")}
@@ -145,6 +154,7 @@ export function AccessSource({
   title,
   row,
   removal,
+  manage,
 }: {
   slug: string;
   userId: string;
@@ -152,6 +162,7 @@ export function AccessSource({
   title: string;
   row: AccessRow;
   removal?: Removal;
+  manage?: boolean;
 }) {
   const label = useAccessLabel()(row);
   return (
@@ -160,7 +171,7 @@ export function AccessSource({
         <span className="truncate text-body-s text-text-muted">{title}</span>
         <Badge tone={label.tone}>{label.text}</Badge>
       </div>
-      <AccessActions slug={slug} userId={userId} target={target} row={row} removal={removal} />
+      <AccessActions slug={slug} userId={userId} target={target} row={row} removal={removal} manage={manage} />
     </div>
   );
 }

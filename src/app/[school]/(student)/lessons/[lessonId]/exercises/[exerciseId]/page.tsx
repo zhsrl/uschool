@@ -29,7 +29,7 @@ export default async function TakeExercisePage({ params }: PageProps<"/[school]/
   const { data } = await supabase.rpc(reader, { p_exercise: exercise.id });
   if (!data) notFound();
   const content = data as Quiz | Words | Sentences | Pairs | Columns | Gaps | TrueFalse | Essay;
-  const preview = membership.role === "admin";
+  const preview = membership.role !== "student";
   const lessonPath = `/${slug}/lessons/${lesson.id}`;
 
   return (

@@ -24,11 +24,15 @@ export type PlanPayment = {
   status: "pending" | "completed" | "expired" | "failed" | "cancelled" | "refunded";
   created_at: string;
 };
-export type Role = "admin" | "student";
+export type Role = "admin" | "student" | "staff";
+/** Разделы сотрудника: «Курсы», «Студенты» с «Потоками», «Доступ». */
+export type Permission = "content" | "students" | "access";
 export type Membership = {
   school_id: string;
   user_id: string;
   role: Role;
+  /** Разделы сотрудника; у админа и студента пусто. */
+  permissions: Permission[];
   full_name: string;
   phone: string;
   is_active: boolean;

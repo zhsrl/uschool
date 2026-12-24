@@ -6,14 +6,14 @@ import { Section } from "@/components/app/section";
 import { StudentsTable } from "@/components/app/students-table";
 import { PageHeader } from "@/components/patterns/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
-import { requireAdmin } from "@/lib/tenant";
+import { requirePermission } from "@/lib/tenant";
 import { when } from "@/lib/progress";
 import type { Membership } from "@/lib/types";
 import { addStudent } from "../actions";
 
 export default async function StudentsPage({ params }: PageProps<"/[school]/admin/students">) {
   const { school: slug } = await params;
-  const { school, supabase } = await requireAdmin(slug);
+  const { school, supabase } = await requirePermission(slug, "students");
 
   const [members, enrollments, courses, streams, streamMembers] = await Promise.all([
     supabase.from("school_memberships").select("*").eq("school_id", school.id).eq("role", "student").order("created_at"),
@@ -35,14 +35,17 @@ export default async function StudentsPage({ params }: PageProps<"/[school]/admi
   const streamsOf = (userId: string) =>
     (streamMembers.data ?? []).filter((row) => row.user_id === userId).map((row) => streamName.get(row.stream_id) ?? "");
   // Последний открытый урок каждого студента: строки идут от новых к старым.
+  // Названия уроков — функцией: строки уроков куратору закрыты.
+  const { data: outline } = await supabase.rpc("lesson_outline", { p_school: school.id });
+  const lessonTitle = new Map(((outline ?? []) as { lesson_id: string; title: string }[]).map((row) => [row.lesson_id, row.title]));
   const { data: progress } = await supabase
     .from("lesson_progress")
-    .select("user_id, updated_at, lessons(title)")
+    .select("user_id, lesson_id, updated_at")
     .eq("school_id", school.id)
     .order("updated_at", { ascending: false });
   const last = new Map<string, { title: string; at: string }>();
-  for (const row of (progress ?? []) as unknown as { user_id: string; updated_at: string; lessons: { title: string } | null }[]) {
-    if (!last.has(row.user_id)) last.set(row.user_id, { title: row.lessons?.title ?? "", at: row.updated_at });
+  for (const row of (progress ?? []) as { user_id: string; lesson_id: string; updated_at: string }[]) {
+    if (!last.has(row.user_id)) last.set(row.user_id, { title: lessonTitle.get(row.lesson_id) ?? "", at: row.updated_at });
   }
 
   return (

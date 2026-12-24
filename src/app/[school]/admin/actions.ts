@@ -1,6 +1,6 @@
 "use server";
 
-// Каждое действие: requireAdmin + фильтр по school_id. RLS проверяет то же самое в базе.
+// Каждое действие: право на раздел + фильтр по school_id. RLS проверяет то же самое в базе.
 import { createHash, randomBytes } from "node:crypto";
 import { serverMessage } from "@/lib/server-messages";
 import { getTranslations } from "next-intl/server";
@@ -11,7 +11,8 @@ import { invoke } from "@/lib/functions";
 import { isLanguage } from "@/lib/languages";
 import { addSchoolMonths, endOfDay, toInstant } from "@/lib/schedule";
 import type { AccessTarget, AccessTerm } from "@/lib/access";
-import { requireAdmin } from "@/lib/tenant";
+import { PERMISSIONS, ROLE_PRESETS, type Need } from "@/lib/permissions";
+import { requirePermission } from "@/lib/tenant";
 import type { ActionResult, KinescopeSettings, KinescopeStatus, PlanUsage } from "@/lib/types";
 import { youtubeId } from "../../../../supabase/functions/_shared/youtube";
 
@@ -26,8 +27,8 @@ const failed = async (error: { message: string; code?: string } | null): Promise
 
 const msg = () => getTranslations("AdminMsg");
 
-async function context(slug: string) {
-  const viewer = await requireAdmin(slug);
+async function context(slug: string, ...need: [Need, ...Need[]]) {
+  const viewer = await requirePermission(slug, ...need);
   return { ...viewer, schoolId: viewer.school.id, done: () => revalidatePath(`/${slug}`, "layout") };
 }
 
@@ -40,7 +41,7 @@ function assetUrl(schoolId: string, path: string) {
 // ───── Тариф ─────
 
 export async function createPlanPayment(slug: string, plan: "lite" | "pro", form: FormData): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "admin");
   const result = await invoke<{ ok: true }>(supabase, "billing", {
     action: "create",
     schoolId,
@@ -55,7 +56,7 @@ export async function createPlanPayment(slug: string, plan: "lite" | "pro", form
 
 /** Сверка неоплаченных счетов с Kaspi. Ошибку не показываем: следующая проверка повторит. */
 export async function syncPlanPayments(slug: string): Promise<void> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "admin");
   await invoke(supabase, "billing", { action: "sync", schoolId });
   done();
 }
@@ -63,7 +64,7 @@ export async function syncPlanPayments(slug: string): Promise<void> {
 // ───── Школа ─────
 
 export async function saveSchool(slug: string, form: FormData): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "admin");
   const name = field(form, "name");
   if (!name) return { error: (await msg())("schoolName") };
   const { error } = await supabase.from("schools").update({ name, description: field(form, "description") }).eq("id", schoolId);
@@ -78,7 +79,7 @@ export type ImageTarget = { kind: "school" } | { kind: "logo" | "logo-short" | "
 const SCHOOL_IMAGE = { school: "promo_image_url", logo: "logo_url", "logo-short": "logo_short_url", "logo-light": "logo_light_url", "logo-short-light": "logo_short_light_url" } as const;
 
 export async function saveImage(slug: string, target: ImageTarget, path: string | null): Promise<ActionResult> {
-  const { supabase, school, schoolId, done } = await context(slug);
+  const { supabase, school, schoolId, done } = await context(slug, target.kind === "course" || target.kind === "lesson" ? "content" : "admin");
   const url = path ? assetUrl(schoolId, path) : null;
 
   // Адрес удаляемой картинки запоминаем до обновления строки, чтобы убрать и файл.
@@ -121,7 +122,7 @@ function assertTable(table: keyof typeof PARENT) {
 
 export async function createItem(slug: string, table: Table, parentId: string | null, form: FormData): Promise<ActionResult> {
   assertTable(table);
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "content");
   const title = field(form, "title");
   if (!title) return { error: (await msg())("enterTitle") };
   const parent = table === "courses" ? schoolId : parentId!;
@@ -147,7 +148,7 @@ export async function createItem(slug: string, table: Table, parentId: string | 
 /** Новый порядок после перетаскивания: принимаем только полный список детей одного родителя. */
 export async function reorderItems(slug: string, table: keyof typeof PARENT, parentId: string, ids: string[]): Promise<ActionResult> {
   assertTable(table);
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "content");
   const { data, error: readError } = await supabase.from(table).select("id").eq(PARENT[table], parentId).eq("school_id", schoolId);
   if (readError) return failed(readError);
   const own = new Set((data ?? []).map((row) => row.id as string));
@@ -162,7 +163,7 @@ export async function reorderItems(slug: string, table: keyof typeof PARENT, par
 }
 
 export async function saveCourse(slug: string, id: string, form: FormData): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "content");
   const title = field(form, "title");
   if (!title) return { error: (await msg())("enterTitle") };
   const language = field(form, "language");
@@ -181,7 +182,7 @@ export async function saveCourse(slug: string, id: string, form: FormData): Prom
 }
 
 export async function saveCertificate(slug: string, courseId: string, form: FormData): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "content");
   const enabled = form.get("enabled") === "on";
   const director = field(form, "director");
   if (enabled && !director) return { error: (await msg())("directorName") };
@@ -200,7 +201,7 @@ export async function saveCertificate(slug: string, courseId: string, form: Form
 }
 
 export async function reissueCertificate(slug: string, courseId: string, id: string): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "content");
   const { error } = await supabase.from("certificates").delete().eq("id", id).eq("course_id", courseId).eq("school_id", schoolId);
   if (error) return failed(error);
   const { data: issued, error: syncError } = await supabase.rpc("sync_certificates", { p_course: courseId });
@@ -210,7 +211,7 @@ export async function reissueCertificate(slug: string, courseId: string, id: str
 }
 
 export async function saveAgreement(slug: string, courseId: string, form: FormData): Promise<ActionResult> {
-  const { supabase, done } = await context(slug);
+  const { supabase, done } = await context(slug, "content");
   const enabled = form.get("enabled") === "on";
   const body = field(form, "body");
   if (enabled && !body) return { error: (await msg())("agreementText") };
@@ -227,7 +228,7 @@ export async function saveAgreement(slug: string, courseId: string, form: FormDa
 }
 
 export async function saveModule(slug: string, id: string, form: FormData): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "content");
   const title = field(form, "title");
   if (!title) return { error: (await msg())("enterTitle") };
   const { error } = await supabase
@@ -242,7 +243,7 @@ export async function saveModule(slug: string, id: string, form: FormData): Prom
 
 /** Из попапа на странице курса приходят только название и описание, из настроек урока — ещё и доступность. */
 export async function saveLesson(slug: string, id: string, form: FormData): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "content");
   const title = field(form, "title");
   if (!title) return { error: (await msg())("enterTitle") };
 
@@ -265,7 +266,7 @@ export async function saveLesson(slug: string, id: string, form: FormData): Prom
 
 export async function deleteItem(slug: string, table: Table, id: string, backTo: string | null): Promise<ActionResult> {
   assertTable(table);
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "content");
 
   // Строки удалятся каскадом, а файлы в Storage — нет: сначала собираем уроки.
   let lessonIds = table === "lessons" ? [id] : [];
@@ -307,7 +308,7 @@ async function removeFromKinescope(supabase: Awaited<ReturnType<typeof context>>
 }
 
 async function replaceVideo(slug: string, lessonId: string, video: Video): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "content");
   const { data: old } = await supabase.from("lesson_videos").select("kinescope_video_id").eq("lesson_id", lessonId).maybeSingle();
 
   if (video.provider === "none") {
@@ -352,7 +353,7 @@ export async function removeVideo(slug: string, lessonId: string): Promise<Actio
 // ───── Kinescope ─────
 
 export async function saveKinescope(slug: string, form: FormData): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "admin");
   const result = await invoke<KinescopeSettings>(supabase, "kinescope", {
     action: "save",
     schoolId,
@@ -366,7 +367,7 @@ export async function saveKinescope(slug: string, form: FormData): Promise<Actio
 }
 
 export async function disconnectKinescope(slug: string): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "admin");
   const result = await invoke<KinescopeSettings>(supabase, "kinescope", { action: "save", schoolId, disconnect: true });
   if ("error" in result) return { error: result.error };
   done();
@@ -374,7 +375,7 @@ export async function disconnectKinescope(slug: string): Promise<ActionResult> {
 }
 
 export async function checkKinescope(slug: string): Promise<ActionResult> {
-  const { supabase, schoolId } = await context(slug);
+  const { supabase, schoolId } = await context(slug, "admin");
   const t = await getTranslations("Kinescope");
   const result = await invoke<{ ok: boolean; problems: string[] }>(supabase, "kinescope", { action: "check", schoolId });
   if ("error" in result) return { error: result.error };
@@ -383,17 +384,17 @@ export async function checkKinescope(slug: string): Promise<ActionResult> {
 }
 
 export async function listKinescopeProjects(slug: string): Promise<{ error: string } | { projects: { id: string; name: string }[] }> {
-  const { supabase, schoolId } = await context(slug);
+  const { supabase, schoolId } = await context(slug, "admin");
   return invoke<{ projects: { id: string; name: string }[] }>(supabase, "kinescope", { action: "projects", schoolId });
 }
 
 export async function revealKinescopeKey(slug: string, which: "upload" | "manage"): Promise<{ error: string } | { token: string }> {
-  const { supabase, schoolId } = await context(slug);
+  const { supabase, schoolId } = await context(slug, "admin");
   return invoke<{ token: string }>(supabase, "kinescope", { action: "reveal", schoolId, which });
 }
 
 export async function createKinescopeWebhook(slug: string): Promise<ActionResult> {
-  const { supabase, schoolId } = await context(slug);
+  const { supabase, schoolId } = await context(slug, "admin");
   const t = await getTranslations("Kinescope");
   const result = await invoke<{ created: boolean }>(supabase, "kinescope", { action: "webhook", schoolId });
   if ("error" in result) return { error: result.error };
@@ -408,7 +409,7 @@ export async function startVideoUpload(
 ): Promise<{ error: string } | { endpoint: string }> {
   // Страницу здесь не обновляем: форма видео пересоздалась бы посреди загрузки и прервала бы её.
   // Страница обновится по окончании загрузки (router.refresh в форме).
-  const { supabase, schoolId } = await context(slug);
+  const { supabase, schoolId } = await context(slug, "content");
   const result = await invoke<{ endpoint: string }>(supabase, "kinescope", {
     action: "init",
     schoolId,
@@ -423,7 +424,7 @@ export async function startVideoUpload(
 
 /** Сверяет статус видео с Kinescope: запасной путь, если вебхук не дошёл. */
 export async function refreshVideo(slug: string, lessonId: string): Promise<{ error: string } | { status: KinescopeStatus }> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "content");
   const result = await invoke<{ status: KinescopeStatus }>(supabase, "kinescope", { action: "refresh", schoolId, lessonId });
   if ("error" in result) return result;
   if (result.status === "ready") done();
@@ -449,7 +450,7 @@ async function parseMaterial(form: FormData): Promise<{ error: string } | { name
 export async function addMaterial(slug: string, lessonId: string, form: FormData): Promise<ActionResult> {
   const material = await parseMaterial(form);
   if ("error" in material) return material;
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "content");
   const { error } = await supabase.from("lesson_attachments").insert({ school_id: schoolId, lesson_id: lessonId, ...material });
   if (error) return failed(error);
   done();
@@ -459,7 +460,7 @@ export async function addMaterial(slug: string, lessonId: string, form: FormData
 export async function updateMaterial(slug: string, id: string, form: FormData): Promise<ActionResult> {
   const material = await parseMaterial(form);
   if ("error" in material) return material;
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "content");
   // Старый загруженный файл при сохранении становится ссылкой: сам файл из хранилища убираем.
   const { data: old } = await supabase.from("lesson_attachments").select("storage_path").eq("id", id).eq("school_id", schoolId).single();
   if (!old) return { error: (await msg())("materialMissing") };
@@ -471,7 +472,7 @@ export async function updateMaterial(slug: string, id: string, form: FormData): 
 }
 
 export async function removeAttachment(slug: string, id: string): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "content");
   const { data } = await supabase.from("lesson_attachments").select("storage_path").eq("id", id).eq("school_id", schoolId).single();
   if (!data) return { error: (await msg())("materialMissing") };
   const { error } = await supabase.from("lesson_attachments").delete().eq("id", id).eq("school_id", schoolId);
@@ -522,7 +523,7 @@ async function saveExercise(
   parsed: { title: string; content: object } | { error: ParseError },
   type?: "words" | "sentences" | "pairs" | "columns" | "gaps" | "truefalse" | "essay",
 ): Promise<{ id: string } | { error: string }> {
-  const { supabase, done } = await context(slug);
+  const { supabase, done } = await context(slug, "content");
   if ("error" in parsed) {
     const t = await getTranslations("ExerciseErrors");
     return { error: t(parsed.error.key, parsed.error.values) };
@@ -541,7 +542,7 @@ async function saveExercise(
 }
 
 export async function deleteExercise(slug: string, id: string): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "content");
   const { error } = await supabase.from("exercises").delete().eq("id", id).eq("school_id", schoolId);
   if (error) return failed(error);
   done();
@@ -549,7 +550,7 @@ export async function deleteExercise(slug: string, id: string): Promise<ActionRe
 
 /** Удаляет сданную работу, чтобы студент мог пройти упражнение заново. */
 export async function resetSubmission(slug: string, exerciseId: string, userId: string): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "content", "students");
   const { error } = await supabase
     .from("exercise_submissions")
     .delete()
@@ -562,7 +563,7 @@ export async function resetSubmission(slug: string, exerciseId: string, userId: 
 
 /** Балл и комментарий преподавателя за сочинение. Право проверяет функция в базе. */
 export async function gradeEssay(slug: string, exerciseId: string, userId: string, score: number, comment: string): Promise<ActionResult> {
-  const { supabase, done } = await context(slug);
+  const { supabase, done } = await context(slug, "content", "students");
   const { data, error } = await supabase.rpc("grade_essay", { p_exercise: exerciseId, p_user: userId, p_score: score, p_comment: comment });
   if (error) return failed(error);
   if (!data) return { error: (await msg())("badGrade") };
@@ -574,7 +575,7 @@ export async function gradeEssay(slug: string, exerciseId: string, userId: strin
 type Added = { status: "created" | "invited" | "linked"; password?: string };
 
 export async function addStudent(slug: string, form: FormData): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "students");
   // Срок доступа к выбранным курсам: форма отдаёт его JSON-строкой, пусто — бессрочно.
   let term: AccessTerm = { kind: "forever" };
   try {
@@ -606,13 +607,13 @@ export async function addStudent(slug: string, form: FormData): Promise<ActionRe
 }
 
 export async function resetStudentPassword(slug: string, userId: string): Promise<ActionResult> {
-  const { supabase, schoolId } = await context(slug);
+  const { supabase, schoolId } = await context(slug, "students");
   const result = await invoke<{ password: string }>(supabase, "manage-students", { action: "reset_password", schoolId, userId });
   return "error" in result ? result : { password: result.password };
 }
 
 export async function saveStudent(slug: string, userId: string, form: FormData): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "students");
   const { error } = await supabase
     .from("school_memberships")
     .update({ full_name: field(form, "fullName") })
@@ -624,7 +625,7 @@ export async function saveStudent(slug: string, userId: string, form: FormData):
 }
 
 export async function setStudentActive(slug: string, userId: string, active: boolean): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "students");
   const { error } = await supabase
     .from("school_memberships")
     .update({ is_active: active })
@@ -656,7 +657,7 @@ async function accessFailed(error: { message: string; code?: string }): Promise<
 }
 
 export async function grantAccess(slug: string, userId: string, target: AccessTarget, term: AccessTerm): Promise<ActionResult> {
-  const { supabase, done } = await context(slug);
+  const { supabase, done } = await context(slug, "access");
   const expiry = expiryOf(term);
   if ("bad" in expiry) return { error: (await msg())("badTerm") };
   const { error } = await supabase.rpc("grant_access", { p_user: userId, ...targetArgs(target), p_expires_at: expiry.value });
@@ -667,7 +668,7 @@ export async function grantAccess(slug: string, userId: string, target: AccessTa
 
 /** Несколько курсов сразу с одним сроком: диалог «Добавить доступ». Останавливается на первой ошибке. */
 export async function grantCourses(slug: string, userId: string, courseIds: string[], term: AccessTerm): Promise<ActionResult> {
-  const { supabase, done } = await context(slug);
+  const { supabase, done } = await context(slug, "access");
   const expiry = expiryOf(term);
   if ("bad" in expiry) return { error: (await msg())("badTerm") };
   for (const courseId of courseIds) {
@@ -680,7 +681,7 @@ export async function grantCourses(slug: string, userId: string, courseIds: stri
 
 /** Продлить: месяцы считаются от текущего срока (или от сегодня, если он вышел), дата ставится точно, «бессрочно» снимает срок. */
 export async function extendAccess(slug: string, userId: string, target: AccessTarget, term: AccessTerm): Promise<ActionResult> {
-  const { supabase, done } = await context(slug);
+  const { supabase, done } = await context(slug, "access");
   if (term.kind === "forever") return grantAccess(slug, userId, target, term);
   let args: { p_add?: string; p_until?: string };
   if (term.kind === "months") args = { p_add: `${term.months} months` };
@@ -696,7 +697,7 @@ export async function extendAccess(slug: string, userId: string, target: AccessT
 }
 
 export async function revokeAccess(slug: string, userId: string, target: AccessTarget): Promise<ActionResult> {
-  const { supabase, done } = await context(slug);
+  const { supabase, done } = await context(slug, "access");
   const { error } = await supabase.rpc("revoke_access", { p_user: userId, ...targetArgs(target) });
   if (error) return accessFailed(error);
   done();
@@ -710,7 +711,7 @@ export async function revokeAccess(slug: string, userId: string, target: AccessT
  * восстановить ключ потом нельзя, только создать новый.
  */
 export async function createApiKey(slug: string, form: FormData): Promise<{ error: string } | { token: string }> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "access");
   const name = field(form, "name");
   if (!name) return { error: (await msg())("keyNameRequired") };
   const source = field(form, "source") === "mcp" ? "mcp" : "webhook";
@@ -732,7 +733,7 @@ export async function createApiKey(slug: string, form: FormData): Promise<{ erro
 }
 
 export async function revokeApiKey(slug: string, id: string): Promise<ActionResult> {
-  const { supabase, done } = await context(slug);
+  const { supabase, done } = await context(slug, "access");
   const { error } = await supabase.rpc("revoke_api_key", { p_id: id });
   if (error) return failed(error);
   done();
@@ -740,7 +741,7 @@ export async function revokeApiKey(slug: string, id: string): Promise<ActionResu
 }
 
 export async function removeStudent(slug: string, userId: string): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "students");
   const { error } = await supabase.from("school_memberships").delete().eq("school_id", schoolId).eq("user_id", userId);
   if (error) return failed(error);
   done();
@@ -751,7 +752,7 @@ export async function removeStudent(slug: string, userId: string): Promise<Actio
 
 /** Общий пароль новых студентов. Хранится открыто: админ должен видеть его, чтобы раздавать. */
 export async function saveInitialPassword(slug: string, form: FormData): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "admin");
   const t = await getTranslations("InitialPassword");
   const password = String(form.get("password") ?? "").trim();
   if (password.length < 8) return { error: t("tooShort") };
@@ -769,7 +770,7 @@ export async function saveInitialPassword(slug: string, form: FormData): Promise
 // ───── Потоки ─────
 
 export async function createStream(slug: string, form: FormData): Promise<ActionResult> {
-  const { supabase, schoolId } = await context(slug);
+  const { supabase, schoolId } = await context(slug, "students");
   const name = field(form, "title");
   if (!name) return { error: (await msg())("streamName") };
   const { data, error } = await supabase.from("streams").insert({ school_id: schoolId, name }).select("id").single();
@@ -778,7 +779,7 @@ export async function createStream(slug: string, form: FormData): Promise<Action
 }
 
 export async function saveStream(slug: string, id: string, form: FormData): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "students");
   const name = field(form, "name");
   if (!name) return { error: (await msg())("streamName") };
   const { error } = await supabase.from("streams").update({ name }).eq("id", id).eq("school_id", schoolId);
@@ -788,7 +789,7 @@ export async function saveStream(slug: string, id: string, form: FormData): Prom
 }
 
 export async function deleteStream(slug: string, id: string): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "students");
   const { error } = await supabase.from("streams").delete().eq("id", id).eq("school_id", schoolId);
   if (error) return failed(error);
   done();
@@ -797,7 +798,7 @@ export async function deleteStream(slug: string, id: string): Promise<ActionResu
 
 /** Курсы потока: открываются всем его студентам. */
 export async function setStreamCourses(slug: string, streamId: string, courseIds: string[]): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "students");
   const current = await supabase.from("stream_courses").select("course_id").eq("school_id", schoolId).eq("stream_id", streamId);
   if (current.error) return failed(current.error);
   const had = new Set(current.data.map((row) => row.course_id));
@@ -825,7 +826,7 @@ export async function setStreamCourses(slug: string, streamId: string, courseIds
 
 /** Сохраняет список разрешённых email целиком; существующие аккаунты попадают в поток сразу. */
 export async function saveStreamEmails(slug: string, streamId: string, emails: string[]): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "students");
   const { data, error } = await supabase.rpc("save_stream_invites", { p_stream: streamId, p_emails: emails });
   if (error) {
     console.error(error.message);
@@ -842,9 +843,71 @@ export async function saveStreamEmails(slug: string, streamId: string, emails: s
 
 /** Убирает студента из потока. Приглашение остаётся принятым: повторное сохранение списка его не вернёт. */
 export async function removeFromStream(slug: string, streamId: string, userId: string): Promise<ActionResult> {
-  const { supabase, schoolId, done } = await context(slug);
+  const { supabase, schoolId, done } = await context(slug, "students");
   const { error } = await supabase.from("stream_members").delete().eq("school_id", schoolId).eq("stream_id", streamId).eq("user_id", userId);
   if (error) return failed(error);
   done();
   return { message: (await msg())("studentRemoved") };
+}
+
+// ───── Команда ─────
+// Аккаунты создаёт Edge Function manage-team, роль и отключение меняют функции базы: все только для админа.
+
+/** Роль из формы: админ, готовый набор разделов или свой. */
+function staffFields(form: FormData): { role: "admin" | "staff"; permissions: string[] } {
+  const role = field(form, "role");
+  if (role === "admin") return { role, permissions: [] };
+  const preset = Object.hasOwn(ROLE_PRESETS, role) ? ROLE_PRESETS[role as keyof typeof ROLE_PRESETS] : null;
+  const chosen = form.getAll("permission").map(String);
+  return { role: "staff", permissions: preset ?? PERMISSIONS.filter((item) => chosen.includes(item)) };
+}
+
+export async function addStaff(slug: string, form: FormData): Promise<ActionResult> {
+  const { supabase, schoolId, done } = await context(slug, "admin");
+  const result = await invoke<{ userId: string; password?: string }>(supabase, "manage-team", {
+    action: "add",
+    schoolId,
+    email: field(form, "email"),
+    fullName: field(form, "fullName"),
+    ...staffFields(form),
+  });
+  if ("error" in result) return result;
+  done();
+  const t = await getTranslations("TeamPage");
+  return { message: result.password ? t("created") : t("linked"), password: result.password };
+}
+
+export async function resetStaffPassword(slug: string, userId: string): Promise<ActionResult> {
+  const { supabase, schoolId } = await context(slug, "admin");
+  const result = await invoke<{ password: string }>(supabase, "manage-team", { action: "reset_password", schoolId, userId });
+  return "error" in result ? result : { password: result.password };
+}
+
+export async function saveStaff(slug: string, userId: string, form: FormData): Promise<ActionResult> {
+  const { supabase, schoolId, done } = await context(slug, "admin");
+  const { role, permissions } = staffFields(form);
+  const { error } = await supabase.rpc("set_staff", {
+    p_school: schoolId,
+    p_user: userId,
+    p_role: role,
+    p_permissions: permissions,
+    p_name: field(form, "fullName"),
+  });
+  if (error) return accessFailed(error);
+  done();
+  return { message: (await msg())("saved") };
+}
+
+export async function setStaffActive(slug: string, userId: string, active: boolean): Promise<ActionResult> {
+  const { supabase, schoolId, done } = await context(slug, "admin");
+  const { error } = await supabase.rpc("set_staff_active", { p_school: schoolId, p_user: userId, p_active: active });
+  if (error) return accessFailed(error);
+  done();
+}
+
+export async function removeStaff(slug: string, userId: string): Promise<ActionResult> {
+  const { supabase, schoolId, done } = await context(slug, "admin");
+  const { error } = await supabase.rpc("remove_staff", { p_school: schoolId, p_user: userId });
+  if (error) return accessFailed(error);
+  done();
 }

@@ -5,12 +5,12 @@ import { CopyCode } from "@/components/app/copy-code";
 import { CreateDialog } from "@/components/app/create-dialog";
 import { PageHeader } from "@/components/patterns/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
-import { requireAdmin } from "@/lib/tenant";
+import { requirePermission } from "@/lib/tenant";
 import { createStream } from "../actions";
 
 export default async function StreamsPage({ params }: PageProps<"/[school]/admin/streams">) {
   const { school: slug } = await params;
-  const { school, supabase } = await requireAdmin(slug);
+  const { school, supabase } = await requirePermission(slug, "students");
 
   const [streams, members, courses] = await Promise.all([
     supabase.from("streams").select("id, name, code").eq("school_id", school.id).order("created_at"),

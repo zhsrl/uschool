@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LinkButton } from "@/components/app/fields";
 import { PrintButton } from "@/components/app/certificate/print-button";
+import { can } from "@/lib/permissions";
 import { formatDay } from "@/lib/schedule";
 import { requireMember } from "@/lib/tenant";
 import "./agreement.css";
@@ -32,7 +33,7 @@ export default async function AgreementPage({ params }: PageProps<"/[school]/agr
   const tAuth = await getTranslations("Auth");
   const locale = await getLocale();
   const back = data.course_id
-    ? `/${slug}/${membership.role === "admin" ? "admin/courses" : "courses"}/${data.course_id}`
+    ? `/${slug}/${can(membership, "content") ? "admin/courses" : "courses"}/${data.course_id}`
     : `/${slug}`;
 
   return (

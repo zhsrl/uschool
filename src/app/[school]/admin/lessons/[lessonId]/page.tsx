@@ -16,7 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { type ExerciseType } from "@/lib/exercise";
 import { materialHref } from "@/lib/materials";
 import { formatOpening, lessonStatus, toFields } from "@/lib/schedule";
-import { requireAdmin } from "@/lib/tenant";
+import { requirePermission } from "@/lib/tenant";
 import { invoke } from "@/lib/functions";
 import type { Attachment, Course, KinescopeSettings, KinescopeStatus, Lesson, Module } from "@/lib/types";
 import { getPlayback } from "../../../(student)/lessons/[lessonId]/actions";
@@ -29,7 +29,7 @@ const ITEMS = { quiz: "questions", words: "words", sentences: "sentences", pairs
 
 export default async function AdminLessonPage({ params, searchParams }: PageProps<"/[school]/admin/lessons/[lessonId]">) {
   const { school: slug, lessonId } = await params;
-  const { school, supabase, user, membership } = await requireAdmin(slug);
+  const { school, supabase, user, membership } = await requirePermission(slug, "content");
   const { data } = await supabase.from("lessons").select("*").eq("id", lessonId).eq("school_id", school.id).maybeSingle();
   if (!data) notFound();
   const lesson = data as Lesson;
@@ -125,7 +125,7 @@ export default async function AdminLessonPage({ params, searchParams }: PageProp
               url={video?.video_url ?? null}
               status={(video?.kinescope_status as KinescopeStatus | null) ?? null}
               uploadReady={!("error" in kinescope) && Boolean(kinescope.projectId && kinescope.uploadTokenHint)}
-              settingsHref={`/${slug}/admin?tab=settings`}
+              settingsHref={membership.role === "admin" ? `/${slug}/admin?tab=settings` : null}
               saveLink={saveVideoLink.bind(null, slug, lesson.id)}
               startUpload={startVideoUpload.bind(null, slug, lesson.id)}
               refresh={refreshVideo.bind(null, slug, lesson.id)}

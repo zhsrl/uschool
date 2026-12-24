@@ -7,11 +7,13 @@ import { usePathname } from "next/navigation";
 import { AccountMenu } from "@/components/app/account-menu";
 import { LogoMark, SchoolLogo } from "@/components/app/logo";
 import { Sidebar, SidebarCollapseTrigger, SidebarContent, SidebarFooter, SidebarGroup, SidebarHeader, SidebarItem } from "@/components/ui/sidebar";
+import { can } from "@/lib/permissions";
 import { SIDEBAR_COOKIE } from "@/lib/sidebar";
-import type { PlanUsage } from "@/lib/types";
+import type { Membership, PlanUsage } from "@/lib/types";
 
 export function AdminNav({
   slug,
+  member,
   schoolName,
   logoUrl,
   shortLogoUrl,
@@ -21,6 +23,7 @@ export function AdminNav({
   plan,
 }: {
   slug: string;
+  member: Pick<Membership, "role" | "permissions">;
   schoolName: string;
   logoUrl: string | null;
   shortLogoUrl: string | null;
@@ -35,15 +38,16 @@ export function AdminNav({
   const items = [
     {
       href: `${root}/courses`,
+      need: "content" as const,
       label: t("courses"),
       icon: <BookOpen />,
       active: path.startsWith(`${root}/courses`) || path.startsWith(`${root}/lessons`),
     },
-    { href: `${root}/students`, label: t("students"), icon: <Users />, active: path.startsWith(`${root}/students`) },
-    { href: `${root}/streams`, label: t("streams"), icon: <Layers />, active: path.startsWith(`${root}/streams`) },
-    { href: `${root}/access`, label: t("access"), icon: <KeyRound />, active: path.startsWith(`${root}/access`) },
-    { href: `${root}/team`, label: t("team"), icon: <UserCog />, active: path.startsWith(`${root}/team`) },
-  ];
+    { href: `${root}/students`, need: "students" as const, label: t("students"), icon: <Users />, active: path.startsWith(`${root}/students`) },
+    { href: `${root}/streams`, need: "students" as const, label: t("streams"), icon: <Layers />, active: path.startsWith(`${root}/streams`) },
+    { href: `${root}/access`, need: "access" as const, label: t("access"), icon: <KeyRound />, active: path.startsWith(`${root}/access`) },
+    { href: `${root}/team`, need: "admin" as const, label: t("team"), icon: <UserCog />, active: path.startsWith(`${root}/team`) },
+  ].filter((item) => can(member, item.need));
   // Свёрнутое меню (только desktop) гасит подписи; в мобильном Sheet оно всегда полное.
   const text = "transition-opacity duration-200 group-data-collapsed/sidebar:opacity-0";
   function remember(event: React.MouseEvent) {
@@ -92,7 +96,7 @@ export function AdminNav({
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
-        <AccountMenu slug={slug} schoolName={schoolName} signOut={signOut} plan={plan} />
+        <AccountMenu slug={slug} isAdmin={member.role === "admin"} schoolName={schoolName} signOut={signOut} plan={plan} />
       </SidebarFooter>
     </Sidebar>
   );
