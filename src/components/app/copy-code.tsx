@@ -24,8 +24,8 @@ export function CopyCode({ code, label }: { code: string; label?: string }) {
   }
 
   return (
-    <span className="inline-flex items-center gap-050">
-      <code className="font-mono text-code-m">{code}</code>
+    <span className="inline-flex max-w-full min-w-0 items-center gap-050">
+      <code className="min-w-0 font-mono text-code-m break-all">{code}</code>
       <IconButton size="s" label={label} icon={<Copy />} success={copied} onClick={copy} />
     </span>
   );

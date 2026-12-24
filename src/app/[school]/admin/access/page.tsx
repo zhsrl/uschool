@@ -74,6 +74,8 @@ export default async function AccessPage({ params }: PageProps<"/[school]/admin/
     at: e.created_at,
     name: name.get(e.user_id) ?? "",
     email: email.get(e.user_id) ?? "",
+    targetId: (e.course_id ?? e.stream_id) as string,
+    kind: e.course_id ? ("course" as const) : ("stream" as const),
     title: (e.course_id ? courseTitle.get(e.course_id) : streamName.get(e.stream_id ?? "")) ?? "",
     action: e.action as AccessEvent["action"],
     source: e.source as Source,

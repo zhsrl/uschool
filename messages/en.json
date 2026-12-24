@@ -62,6 +62,11 @@
     "team": "Team"
   },
   "AccessPage": {
+    "filterTarget": "Course or cohort",
+    "allTargets": "All courses and cohorts",
+    "dateFrom": "From",
+    "dateTo": "To",
+    "logNotFoundHint": "Change the filters.",
     "title": "Access",
     "description": "Who has access to what: personal grants and streams, term, source and the grant log.",
     "emptyTitle": "No access yet",

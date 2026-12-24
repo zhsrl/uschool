@@ -150,6 +150,7 @@ export default async function SchoolProfilePage({ params, searchParams }: PagePr
           <ThemeSection />
           <LanguageSection />
           <Section
+            collapsible
             title={tPassword("title")}
             description={tPassword("description")}
           >
@@ -169,6 +170,7 @@ export default async function SchoolProfilePage({ params, searchParams }: PagePr
             </ActionForm>
           </Section>
           <Section
+            collapsible
             title={tKinescope("title")}
             description={tKinescope("description")}
             action={

@@ -7,6 +7,7 @@ import { type ReactElement, useState, useTransition } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { SheetClose } from "@/components/ui/sheet";
+import type { StaffRole } from "@/lib/permissions";
 import type { Plan, PlanUsage } from "@/lib/types";
 
 const PLAN: Record<Plan, { name: string; tone: BadgeTone }> = {
@@ -15,21 +16,23 @@ const PLAN: Record<Plan, { name: string; tone: BadgeTone }> = {
   white_label: { name: "White-label", tone: "lilac" },
 };
 
-/** Аватар школы внизу бокового меню админки: кабинет студента, настройки школы и выход. Справа — действующий тариф. */
+/** Роль вошедшего и аватар школы внизу бокового меню админки: кабинет студента, настройки школы и выход. Справа — действующий тариф. */
 export function AccountMenu({
   slug,
-  isAdmin,
+  role,
   schoolName,
   signOut,
   plan,
 }: {
   slug: string;
-  isAdmin: boolean;
+  role: StaffRole;
   schoolName: string;
   signOut: () => Promise<void>;
   plan: Pick<PlanUsage, "plan" | "state"> | null;
 }) {
   const t = useTranslations("AccountMenu");
+  const tTeam = useTranslations("TeamPage");
+  const isAdmin = role === "admin";
   const [pending, start] = useTransition();
   // В мобильном меню переход по пункту должен закрыть панель. Сама она об этом не узнаёт,
   // а SheetClose вне панели использовать нельзя — поэтому смотрим, где стоит аватар.
@@ -62,28 +65,35 @@ export function AccountMenu({
   ) : null;
 
   return (
-    <div ref={(node) => setInSheet(Boolean(node?.closest('[role="dialog"]')))} className="flex items-center gap-100 group-data-collapsed/sidebar:justify-center">
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label={t("menu", { name })}
-          className="flex w-full min-w-0 cursor-pointer items-center gap-150 rounded-200 text-left transition duration-200 ease-100 hover:bg-hover active:scale-98 group-data-collapsed/sidebar:w-auto"
-        >
-          <span aria-hidden="true" className="flex size-500 shrink-0 items-center justify-center rounded-full bg-primary text-title-m text-on-primary">
-            {Array.from(name)[0].toUpperCase()}
-          </span>
-          <span className="min-w-0 truncate py-050 text-label-m group-data-collapsed/sidebar:hidden">{name}</span>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent>
-          {link(`/${slug}/courses`, <GraduationCap />, t("studentArea"))}
-          {/* Настройки школы — только админу; сотруднику вместо них личные. */}
-          {isAdmin ? link(`/${slug}/admin`, <School />, t("school")) : link(`/${slug}/admin/settings`, <Settings />, t("settings"))}
-          <DropdownMenuItem disabled={pending} onSelect={() => start(signOut)}>
-            <LogOut />
-            {t("signOut")}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {planLink && inSheet ? <SheetClose asChild>{planLink}</SheetClose> : planLink}
+    <div ref={(node) => setInSheet(Boolean(node?.closest('[role="dialog"]')))} className="flex flex-col gap-100">
+      <span className="flex min-w-0 group-data-collapsed/sidebar:hidden">
+        <Badge tone={isAdmin ? "success" : "neutral"} icon={false}>
+          {tTeam(`roles.${role}`)}
+        </Badge>
+      </span>
+      <div className="flex items-center gap-100 group-data-collapsed/sidebar:justify-center">
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label={t("menu", { name })}
+            className="flex w-full min-w-0 cursor-pointer items-center gap-150 rounded-200 text-left transition duration-200 ease-100 hover:bg-hover active:scale-98 group-data-collapsed/sidebar:w-auto"
+          >
+            <span aria-hidden="true" className="flex size-500 shrink-0 items-center justify-center rounded-full bg-primary text-title-m text-on-primary">
+              {Array.from(name)[0].toUpperCase()}
+            </span>
+            <span className="min-w-0 truncate py-050 text-label-m group-data-collapsed/sidebar:hidden">{name}</span>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent>
+            {link(`/${slug}/courses`, <GraduationCap />, t("studentArea"))}
+            {/* Настройки школы — только админу; сотруднику вместо них личные. */}
+            {isAdmin ? link(`/${slug}/admin`, <School />, t("school")) : link(`/${slug}/admin/settings`, <Settings />, t("settings"))}
+            <DropdownMenuItem disabled={pending} onSelect={() => start(signOut)}>
+              <LogOut />
+              {t("signOut")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {planLink && inSheet ? <SheetClose asChild>{planLink}</SheetClose> : planLink}
+      </div>
     </div>
   );
 }

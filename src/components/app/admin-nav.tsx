@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { AccountMenu } from "@/components/app/account-menu";
 import { LogoMark, SchoolLogo } from "@/components/app/logo";
 import { Sidebar, SidebarCollapseTrigger, SidebarContent, SidebarFooter, SidebarGroup, SidebarHeader, SidebarItem } from "@/components/ui/sidebar";
-import { can } from "@/lib/permissions";
+import { can, staffRole } from "@/lib/permissions";
 import { SIDEBAR_COOKIE } from "@/lib/sidebar";
 import type { Membership, PlanUsage } from "@/lib/types";
 
@@ -96,7 +96,7 @@ export function AdminNav({
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
-        <AccountMenu slug={slug} isAdmin={member.role === "admin"} schoolName={schoolName} signOut={signOut} plan={plan} />
+        <AccountMenu slug={slug} role={staffRole(member)} schoolName={schoolName} signOut={signOut} plan={plan} />
       </SidebarFooter>
     </Sidebar>
   );

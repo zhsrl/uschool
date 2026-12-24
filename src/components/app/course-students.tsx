@@ -63,7 +63,7 @@ function Row({
   children: React.ReactNode;
 }) {
   return (
-    <li className={`flex items-center gap-150 rounded-300 p-150 ${surface}`}>
+    <li className={`flex flex-wrap items-center gap-150 rounded-300 p-150 ${surface}`}>
       <StudentAvatar name={student.name} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-body-m">{student.name}</span>
@@ -179,7 +179,8 @@ export function CourseStudents({
         <ul className="flex flex-col gap-100">
           {found.map((student) => (
             <Row key={student.id} student={student} surface="bg-island">
-              <span className="flex flex-col items-end gap-100">
+              {/* На телефоне доступ уходит под имя, иначе имя сжимается до одной буквы. */}
+              <span className="flex w-full flex-col gap-100 bp-200:w-auto bp-200:items-end">
                 {student.personal ? (
                   <AccessSource slug={slug} userId={student.id} target={{ courseId }} title={t("personal")} row={student.personal} manage={manage} />
                 ) : null}

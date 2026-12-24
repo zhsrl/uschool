@@ -36,8 +36,8 @@ export function useAccessLabel() {
 type Removal = { name: string; remove: () => Promise<ActionResult> };
 
 /**
- * Кнопки «Продлить» (или «Вернуть») и «Отозвать» с диалогом выбора срока: для строки таблицы и карточки.
- * С removal те же действия и удаление собраны в меню «три точки».
+ * «Продлить» (или «Вернуть») и «Отозвать» с диалогом выбора срока: кнопками в строке таблицы,
+ * с menu — в меню «три точки». С removal меню есть всегда и в нём же удаление.
  */
 export function AccessActions({
   slug,
@@ -46,6 +46,7 @@ export function AccessActions({
   row,
   removal,
   manage = true,
+  menu = false,
 }: {
   slug: string;
   userId: string;
@@ -54,6 +55,7 @@ export function AccessActions({
   removal?: Removal;
   /** Можно менять срок и отзывать (раздел «Доступ»). Удаление из потока от этого не зависит. */
   manage?: boolean;
+  menu?: boolean;
 }) {
   const t = useTranslations("AccessTerm");
   const tCommon = useTranslations("Common");
@@ -77,7 +79,7 @@ export function AccessActions({
 
   return (
     <div className="flex items-center gap-050">
-      {removal ? (
+      {menu || removal ? (
         <>
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
@@ -96,23 +98,29 @@ export function AccessActions({
                       {t("revoke")}
                     </DropdownMenuItem>
                   )}
-                  <DropdownMenuSeparator />
                 </>
               ) : null}
-              <DropdownMenuItem variant="danger" onSelect={() => setConfirm(true)}>
-                <Trash2 />
-                {tCohort("removeFrom")}
-              </DropdownMenuItem>
+              {removal ? (
+                <>
+                  {manage ? <DropdownMenuSeparator /> : null}
+                  <DropdownMenuItem variant="danger" onSelect={() => setConfirm(true)}>
+                    <Trash2 />
+                    {tCohort("removeFrom")}
+                  </DropdownMenuItem>
+                </>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
-          <ConfirmDialog
-            open={confirm}
-            onOpenChange={setConfirm}
-            label={tCohort("removeFrom")}
-            title={tCohort("removeTitle", { name: removal.name })}
-            description={tCohort("removeText")}
-            action={removal.remove}
-          />
+          {removal ? (
+            <ConfirmDialog
+              open={confirm}
+              onOpenChange={setConfirm}
+              label={tCohort("removeFrom")}
+              title={tCohort("removeTitle", { name: removal.name })}
+              description={tCohort("removeText")}
+              action={removal.remove}
+            />
+          ) : null}
         </>
       ) : (
         <>
@@ -171,7 +179,7 @@ export function AccessSource({
         <span className="truncate text-body-s text-text-muted">{title}</span>
         <Badge tone={label.tone}>{label.text}</Badge>
       </div>
-      <AccessActions slug={slug} userId={userId} target={target} row={row} removal={removal} manage={manage} />
+      <AccessActions slug={slug} userId={userId} target={target} row={row} removal={removal} manage={manage} menu />
     </div>
   );
 }
