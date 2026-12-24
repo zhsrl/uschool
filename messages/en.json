@@ -50,7 +50,8 @@
     "upload": "Upload",
     "skipToContent": "Skip to content",
     "collapse": "Collapse: {title}",
-    "expand": "Expand: {title}"
+    "expand": "Expand: {title}",
+    "actions": "Actions"
   },
   "Nav": {
     "adminLabel": "{school}: admin",
@@ -832,7 +833,9 @@
     "fullName": "Full name",
     "streamsHint": "The student's groups and the courses they open. Remove the student on the group page.",
     "noStreamCourses": "This group has no courses yet.",
-    "noStreams": "The student isn't in any group."
+    "noStreams": "The student isn't in any group.",
+    "studentId": "Student ID",
+    "copyId": "Copy ID"
   },
   "Streams": {
     "title": "Groups",

@@ -3,7 +3,7 @@ name: badge
 title: Badge
 kind: component
 status: stable
-summary: Пастельный чип статуса или тега с точкой; в том же файле Counter — счётчик primary. Акцента у статусов нет.
+summary: Чип статуса или тега со значком; в том же файле Counter — счётчик primary. Акцента у статусов нет.
 related:
   - component/table
   - component/sidebar
@@ -34,7 +34,7 @@ related:
 | Проп | Значения | По умолчанию | Когда |
 |---|---|---|---|
 | `tone` | `neutral`, `success`, `warning`, `error`, `info`, `peach`, `lilac` | `neutral` | `success` — готово, оплачено; `warning` — ждёт действия; `error` — сбой, отмена; `info` — в процессе; `neutral` — черновик, архив; `peach`, `lilac` — теги без оценки. Варианта `accent` нет по типу. |
-| `dot` | `boolean` | `true` | Убирать у ряда тегов, где точки сливаются в шум. У статуса точка остаётся. |
+| `icon` | `ReactNode \| false` | по `tone` | Свой значок lucide, когда смысл точнее: черновик, пауза, замок. `false` — без значка. |
 
 **Counter**
 
@@ -46,13 +46,13 @@ related:
 
 ## Анатомия
 
-Слева направо: точка · текст.
+Слева направо: значок · текст.
 
 | Часть | Токены |
 |---|---|
-| Чип | `h-300`, `px-100`, `gap-050`, `rounded-full`; фон `bg-*-subtle`, текст `text-*` того же оттенка |
-| Текст | `text-label-s`, одна строка, длинный обрезается многоточием |
-| Точка | `size-100`, `rounded-full`, цвет текста чипа (`bg-current`) |
+| Чип | `h-350`, `px-100`, `gap-100`, `rounded-100`; фон `bg-*-subtle`, текст `text-*` того же оттенка |
+| Текст | `text-label-m`, одна строка, длинный обрезается многоточием |
+| Значок | `size-200`, цвет текста чипа |
 | Counter | `h-250`, `min-w-250`, `px-050`, `rounded-full`, `bg-primary`, `text-on-primary`, `text-label-s tabular-nums` |
 
 ## Состояния
@@ -81,7 +81,7 @@ related:
 - Don't: `accent` и зелёная заливка для статуса — у Badge этого варианта нет.
 - Don't: Badge как кнопка-фильтр с onClick.
 - Don't: больше одного статусного чипа на строку таблицы.
-- Do: «Новинка», «Новое» — `<Badge tone="lilac" dot={false}>Новинка</Badge>`, не зелёный.
+- Do: «Новинка», «Новое» — `<Badge tone="lilac" icon={false}>Новинка</Badge>`, не зелёный.
 
 ## Связи
 

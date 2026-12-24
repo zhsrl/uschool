@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Search } from "lucide-react";
+import { CirclePause, Search } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { StudentAvatar } from "@/components/app/student-avatar";
@@ -75,7 +75,7 @@ export function StudentsTable({ slug, rows }: { slug: string; rows: StudentRow[]
                   )}
                 </TableCell>
                 <TableCell>
-                  <Badge tone={row.active ? "success" : "warning"}>{row.active ? t("active") : t("suspended")}</Badge>
+                  <Badge tone={row.active ? "success" : "warning"} icon={row.active ? undefined : <CirclePause />}>{row.active ? t("active") : t("suspended")}</Badge>
                 </TableCell>
               </TableRow>
             ))}

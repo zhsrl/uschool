@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { BookOpen } from "lucide-react";
+import { BookOpen, FileText } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { CreateDialog } from "@/components/app/create-dialog";
@@ -41,7 +41,7 @@ export default async function AdminCoursesPage({ params }: PageProps<"/[school]/
         <ul className="grid gap-150 bp-100:grid-cols-2 bp-300:grid-cols-3">
           {courses.map((course) => (
             <li key={course.id}>
-              <Card className="relative flex h-full flex-col gap-150">
+              <Card className="relative flex h-full flex-col gap-150 p-150 bp-200:p-150">
                 {/* Без обложки — первая буква названия. */}
                 <div aria-hidden="true" className="relative flex aspect-16/9 items-center justify-center overflow-hidden rounded-300 bg-sunken text-title-m text-text-muted">
                   {course.cover_url ? (
@@ -56,7 +56,7 @@ export default async function AdminCoursesPage({ params }: PageProps<"/[school]/
                       {course.title}
                     </Link>
                   </h2>
-                  <Badge tone={course.is_published ? "success" : "neutral"}>{course.is_published ? t("published") : t("draft")}</Badge>
+                  <Badge tone={course.is_published ? "success" : "neutral"} icon={course.is_published ? undefined : <FileText />}>{course.is_published ? t("published") : t("draft")}</Badge>
                 </div>
               </Card>
             </li>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { BookOpen, Plus } from "lucide-react";
+import { BookOpen, FileText, Plus } from "lucide-react";
 import Image from "next/image";
 import { useState, useTransition } from "react";
 import { grantCourses } from "@/app/[school]/admin/actions";
@@ -112,7 +112,7 @@ export function StudentCourses({ slug, userId, courses }: { slug: string; userId
                                   {t("viaStreams", { count: course.streams.length, names: course.streams.map((s) => `«${s.name}»`).join(", ") })}
                                 </span>
                               ) : null}
-                              {course.published ? null : <Badge tone="warning">{t("draft")}</Badge>}
+                              {course.published ? null : <Badge tone="warning" icon={<FileText />}>{t("draft")}</Badge>}
                             </span>
                           </button>
                         </li>
@@ -147,7 +147,7 @@ export function StudentCourses({ slug, userId, courses }: { slug: string; userId
               </div>
               <div className="flex flex-col items-start gap-050 px-050">
                 <h3 className="text-title-m">{course.title}</h3>
-                {course.published ? null : <Badge tone="warning">{t("draft")}</Badge>}
+                {course.published ? null : <Badge tone="warning" icon={<FileText />}>{t("draft")}</Badge>}
               </div>
               <div className="flex flex-col gap-100 px-050 pb-050">
                 {course.personal ? (

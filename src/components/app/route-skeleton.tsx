@@ -59,7 +59,7 @@ function Body({ kind }: { kind: Kind }) {
     return (
       <div className="grid gap-150 bp-100:grid-cols-2 bp-300:grid-cols-3">
         {[0, 1, 2].map((i) => (
-          <Card key={i} className="flex flex-col gap-150">
+          <Card key={i} className="flex flex-col gap-150 p-150 bp-200:p-150">
             <Skeleton shape="block" className="aspect-16/9 h-auto" />
             <SkeletonText lines={2} />
           </Card>

@@ -61,7 +61,7 @@ export default async function CoursesPage({ params }: PageProps<"/[school]/cours
         <ul className="grid gap-150 bp-100:grid-cols-2 bp-300:grid-cols-3">
           {courses.map((course) => (
             <li key={course.id}>
-              <Card className="relative flex h-full flex-col gap-150">
+              <Card className="relative flex h-full flex-col gap-150 p-150 bp-200:p-150">
                 <div className="relative flex aspect-16/9 items-center justify-center overflow-hidden rounded-300 bg-sunken text-text-muted">
                   {course.cover_url ? (
                     <Image src={course.cover_url} alt="" fill unoptimized className="object-cover" />

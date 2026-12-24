@@ -89,7 +89,7 @@ export function PlanCards({
                 <div className="flex min-h-300 items-center justify-between gap-100">
                   <h3 className="text-title-m text-text-muted">{plan.name}</h3>
                   {featured && term === "year" ? (
-                    <Badge tone="info" dot={false}>
+                    <Badge tone="info" icon={false}>
                       {t("discount")}
                     </Badge>
                   ) : null}

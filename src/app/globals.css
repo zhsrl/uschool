@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "../styles/iminovart/theme.css";
+@import "../styles/iminovart/badge.css";
 /*
  * Подсказкам добавлено воздуха сверху и снизу. Компонент в components/ui не правим,
  * а className через IconButton до подсказки не доходит.

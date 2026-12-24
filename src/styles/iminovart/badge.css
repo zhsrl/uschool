@@ -1,0 +1,62 @@
+/*
+ * Бейджи в тёмной теме — насыщенный цвет на тёмной подложке того же оттенка (референс владельца).
+ * В светлой остаются цвета темы. Селекторы тёмной темы повторяют tokens.css: выбор в куке или как в системе.
+ */
+[data-theme="dark"] [data-slot="badge"][data-tone="neutral"] {
+  color: #B9BEC8;
+  background-color: #2A2E36;
+}
+[data-theme="dark"] [data-slot="badge"][data-tone="success"] {
+  color: #2DD4BF;
+  background-color: #0E302A;
+}
+[data-theme="dark"] [data-slot="badge"][data-tone="warning"] {
+  color: #FFB020;
+  background-color: #3A2607;
+}
+[data-theme="dark"] [data-slot="badge"][data-tone="error"] {
+  color: #FF5C7A;
+  background-color: #3D1720;
+}
+[data-theme="dark"] [data-slot="badge"][data-tone="info"] {
+  color: #4DA3FF;
+  background-color: #10294A;
+}
+[data-theme="dark"] [data-slot="badge"][data-tone="peach"] {
+  color: #FF8A3D;
+  background-color: #3B2010;
+}
+[data-theme="dark"] [data-slot="badge"][data-tone="lilac"] {
+  color: #B57BFF;
+  background-color: #2B1847;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) [data-slot="badge"][data-tone="neutral"] {
+    color: #B9BEC8;
+    background-color: #2A2E36;
+  }
+  :root:not([data-theme="light"]) [data-slot="badge"][data-tone="success"] {
+    color: #2DD4BF;
+    background-color: #0E302A;
+  }
+  :root:not([data-theme="light"]) [data-slot="badge"][data-tone="warning"] {
+    color: #FFB020;
+    background-color: #3A2607;
+  }
+  :root:not([data-theme="light"]) [data-slot="badge"][data-tone="error"] {
+    color: #FF5C7A;
+    background-color: #3D1720;
+  }
+  :root:not([data-theme="light"]) [data-slot="badge"][data-tone="info"] {
+    color: #4DA3FF;
+    background-color: #10294A;
+  }
+  :root:not([data-theme="light"]) [data-slot="badge"][data-tone="peach"] {
+    color: #FF8A3D;
+    background-color: #3B2010;
+  }
+  :root:not([data-theme="light"]) [data-slot="badge"][data-tone="lilac"] {
+    color: #B57BFF;
+    background-color: #2B1847;
+  }
+}

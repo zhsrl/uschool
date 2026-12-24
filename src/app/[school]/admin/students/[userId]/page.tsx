@@ -1,4 +1,6 @@
+import { FileText } from "lucide-react";
 import { getTranslations } from "next-intl/server";
+import { CopyCode } from "@/components/app/copy-code";
 import { TextField } from "@/components/app/fields";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -133,6 +135,10 @@ export default async function StudentPage({ params }: PageProps<"/[school]/admin
           <Section title={t("data")}>
           <ActionForm action={saveStudent.bind(null, slug, userId)}>
             <TextField label={t("fullName")} optional name="fullName" defaultValue={student.full_name} />
+            <div className="flex flex-col gap-050">
+              <span className="text-label-m">{t("studentId")}</span>
+              <CopyCode code={userId} label={t("copyId")} />
+            </div>
             <SubmitButton>{tCommon("save")}</SubmitButton>
           </ActionForm>
         </Section>
@@ -167,7 +173,7 @@ export default async function StudentPage({ params }: PageProps<"/[school]/admin
                         {stream.courses.map((course) => (
                           <li key={course.id} className="flex items-center justify-between gap-150">
                             <span className="min-w-0 truncate text-body-m">{course.title}</span>
-                            {course.is_published ? null : <Badge tone="warning">{tCourses("draft")}</Badge>}
+                            {course.is_published ? null : <Badge tone="warning" icon={<FileText />}>{tCourses("draft")}</Badge>}
                           </li>
                         ))}
                       </ul>

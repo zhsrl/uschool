@@ -1,5 +1,5 @@
 import { useLocale, useTranslations } from "next-intl";
-import { ChevronDown } from "lucide-react";
+import { ChartPie, ChevronDown } from "lucide-react";
 import { Section } from "@/components/app/section";
 import { Badge } from "@/components/ui/badge";
 import { CardInset } from "@/components/ui/card";
@@ -10,7 +10,7 @@ function Status({ row }: { row: LessonProgress | undefined }) {
   const t = useTranslations("Progress");
   if (!row) return <Badge>{t("notStarted")}</Badge>;
   if (row.completed_at) return <Badge tone="success">{t("completed")}</Badge>;
-  return <Badge tone="warning">{t("started")}</Badge>;
+  return <Badge tone="warning" icon={<ChartPie />}>{t("started")}</Badge>;
 }
 
 /** Где студент остановился и что уже прошёл — по каждому открытому курсу. */

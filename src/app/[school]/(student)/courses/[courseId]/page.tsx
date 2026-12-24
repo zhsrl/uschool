@@ -1,3 +1,4 @@
+import { Lock } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -81,7 +82,7 @@ export default async function CoursePage({ params }: PageProps<"/[school]/course
                           {lesson.max_score ? (
                             <span className="text-body-s text-text-muted">{t("lessonScore", { score: lesson.score ?? 0, max: lesson.max_score })}</span>
                           ) : null}
-                          {lesson.completed ? <Badge tone="success">{t("lessonDone")}</Badge> : <Badge tone="neutral">{t("lessonLocked")}</Badge>}
+                          {lesson.completed ? <Badge tone="success">{t("lessonDone")}</Badge> : <Badge tone="neutral" icon={<Lock />}>{t("lessonLocked")}</Badge>}
                         </span>
                       </li>
                     ))}

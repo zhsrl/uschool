@@ -50,7 +50,8 @@
     "upload": "Жүктеу",
     "skipToContent": "Мазмұнға өту",
     "collapse": "Жию: {title}",
-    "expand": "Жаю: {title}"
+    "expand": "Жаю: {title}",
+    "actions": "Әрекеттер"
   },
   "Nav": {
     "adminLabel": "{school}: басқару панелі",
@@ -832,7 +833,9 @@
     "fullName": "Аты-жөні",
     "streamsHint": "Студенттің топтары және олар ашатын курстар. Топтан топ бетінде шығаруға болады.",
     "noStreamCourses": "Топта әзірге курс жоқ.",
-    "noStreams": "Студент ешбір топта жоқ."
+    "noStreams": "Студент ешбір топта жоқ.",
+    "studentId": "Студент ID-і",
+    "copyId": "ID көшіру"
   },
   "Streams": {
     "title": "Топтар",

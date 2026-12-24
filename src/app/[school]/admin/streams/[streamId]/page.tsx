@@ -1,3 +1,4 @@
+import { CirclePause } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -11,7 +12,6 @@ import { Section } from "@/components/app/section";
 import { StudentAvatar } from "@/components/app/student-avatar";
 import { AccessSource } from "@/components/app/access-source";
 import { StreamCourses } from "@/components/app/stream-courses";
-import { RemoveFromStream } from "@/components/app/remove-from-stream";
 import { StreamMenu } from "@/components/app/stream-menu";
 import { PageHeader } from "@/components/patterns/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -103,21 +103,21 @@ export default async function StreamPage({ params }: PageProps<"/[school]/admin/
                     <li key={student.user_id} className="flex flex-wrap items-center justify-between gap-150 rounded-300 bg-canvas p-150">
                       <Link href={`/${slug}/admin/students/${student.user_id}`} className="flex min-w-0 items-center gap-150">
                         <StudentAvatar name={student.full_name} />
-                        <span className="min-w-0 truncate">
-                          {name}
-                          {student.full_name ? <span className="text-body-s text-text-muted"> · {email.get(student.user_id)}</span> : null}
+                        <span className="min-w-0">
+                          <span className="block truncate">{name}</span>
+                          {student.full_name ? <span className="block truncate text-body-s text-text-muted">{email.get(student.user_id)}</span> : null}
                         </span>
                       </Link>
                       <span className="flex flex-wrap items-center gap-100">
-                        {student.is_active ? null : <Badge tone="warning">{t("suspended")}</Badge>}
+                        {student.is_active ? null : <Badge tone="warning" icon={<CirclePause />}>{t("suspended")}</Badge>}
                         <AccessSource
                           slug={slug}
                           userId={student.user_id}
                           target={{ streamId }}
                           title={t("accessInStream")}
                           row={access.get(student.user_id) ?? { expires_at: null, revoked_at: null }}
+                          removal={{ name: name ?? t("thisStudent"), remove: removeFromStream.bind(null, slug, streamId, student.user_id) }}
                         />
-                        <RemoveFromStream name={name ?? t("thisStudent")} remove={removeFromStream.bind(null, slug, streamId, student.user_id)} />
                       </span>
                     </li>
                   );

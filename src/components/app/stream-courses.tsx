@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { BookOpen, Plus, X } from "lucide-react";
+import { BookOpen, FileText, Plus, X } from "lucide-react";
 import Image from "next/image";
 import { useState, useTransition } from "react";
 import { Section } from "@/components/app/section";
@@ -122,7 +122,7 @@ export function StreamCourses({
                           {course.streams?.length ? (
                             <span className="text-body-s text-text-muted">{t("already")} {viaStreams(course.streams)}</span>
                           ) : null}
-                          {course.published ? null : <Badge tone="warning">{t("draft")}</Badge>}
+                          {course.published ? null : <Badge tone="warning" icon={<FileText />}>{t("draft")}</Badge>}
                         </span>
                       </button>
                     </li>
@@ -170,7 +170,7 @@ export function StreamCourses({
               <div className="flex flex-col items-start gap-050 px-050 pb-050">
                 <h3 className="text-title-m">{course.title}</h3>
                 {course.streams?.length ? <p className="text-body-s text-text-muted">{viaStreams(course.streams)}</p> : null}
-                {course.published ? null : <Badge tone="warning">{t("draft")}</Badge>}
+                {course.published ? null : <Badge tone="warning" icon={<FileText />}>{t("draft")}</Badge>}
               </div>
             </li>
           ))}

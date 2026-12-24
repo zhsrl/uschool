@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Ban, Plus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { createApiKey, revokeApiKey } from "@/app/[school]/admin/actions";
@@ -145,7 +145,7 @@ export function ApiKeys({
                 </span>
                 <span className="flex items-center gap-100">
                   {key.revoked_at ? (
-                    <Badge tone="neutral">{t("keyRevokedBadge")}</Badge>
+                    <Badge tone="neutral" icon={<Ban />}>{t("keyRevokedBadge")}</Badge>
                   ) : (
                     <>
                       <Badge tone="success">{t("keyActive")}</Badge>

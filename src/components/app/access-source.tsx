@@ -1,16 +1,21 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
+import { Ban, CalendarPlus, Ellipsis, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { extendAccess, revokeAccess } from "@/app/[school]/admin/actions";
 import { AccessTermPicker } from "@/components/app/access-term";
+import { ConfirmDialog } from "@/components/app/admin-controls";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { toast } from "@/components/ui/toast";
 import { accessState, type AccessRow, type AccessTarget, type AccessTerm } from "@/lib/access";
 import type { Locale } from "@/i18n/config";
 import { formatDay } from "@/lib/schedule";
+import type { ActionResult } from "@/lib/types";
 
 /** Человеческая подпись состояния доступа: «Бессрочно», «До 12 марта 2027 г.», «Истёк …», «Отозван». */
 export function useAccessLabel() {
@@ -27,17 +32,25 @@ export function useAccessLabel() {
   };
 }
 
-/** Кнопки «Продлить» (или «Вернуть») и «Отозвать» с диалогом выбора срока: для строки таблицы и карточки. */
+/** Удаление студента из того, что даёт доступ (сейчас — из потока). */
+type Removal = { name: string; remove: () => Promise<ActionResult> };
+
+/**
+ * Кнопки «Продлить» (или «Вернуть») и «Отозвать» с диалогом выбора срока: для строки таблицы и карточки.
+ * С removal те же действия и удаление собраны в меню «три точки».
+ */
 export function AccessActions({
   slug,
   userId,
   target,
   row,
+  removal,
 }: {
   slug: string;
   userId: string;
   target: AccessTarget;
   row: AccessRow;
+  removal?: Removal;
 }) {
   const t = useTranslations("AccessTerm");
   const tCommon = useTranslations("Common");
@@ -45,6 +58,9 @@ export function AccessActions({
   const [open, setOpen] = useState(false);
   const [term, setTerm] = useState<AccessTerm>({ kind: "months", months: 1 });
   const [pending, start] = useTransition();
+  const [confirm, setConfirm] = useState(false);
+  const tCohort = useTranslations("Cohort");
+  const revoke = () => start(async () => report(await revokeAccess(slug, userId, target)));
 
   function report(result: Awaited<ReturnType<typeof extendAccess>>) {
     if (result?.error) toast({ title: result.error, variant: "error" });
@@ -56,18 +72,50 @@ export function AccessActions({
 
   return (
     <div className="flex items-center gap-050">
-      <Button variant="secondary" size="s" onClick={() => setOpen(true)}>
-        {state === "revoked" ? t("restore") : t("extend")}
-      </Button>
-      {state === "revoked" ? null : (
-        <Button
-          variant="ghost"
-          size="s"
-          loading={pending}
-          onClick={() => start(async () => report(await revokeAccess(slug, userId, target)))}
-        >
-          {t("revoke")}
-        </Button>
+      {removal ? (
+        <>
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <IconButton size="s" label={tCommon("actions")} icon={<Ellipsis />} loading={pending} tooltip={false} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setOpen(true)}>
+                <CalendarPlus />
+                {state === "revoked" ? t("restore") : t("extend")}
+              </DropdownMenuItem>
+              {state === "revoked" ? null : (
+                <DropdownMenuItem onSelect={revoke}>
+                  <Ban />
+                  {t("revoke")}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="danger" onSelect={() => setConfirm(true)}>
+                <Trash2 />
+                {tCohort("removeFrom")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <ConfirmDialog
+            open={confirm}
+            onOpenChange={setConfirm}
+            label={tCohort("removeFrom")}
+            title={tCohort("removeTitle", { name: removal.name })}
+            description={tCohort("removeText")}
+            action={removal.remove}
+          />
+        </>
+      ) : (
+        <>
+          <Button variant="secondary" size="s" onClick={() => setOpen(true)}>
+            {state === "revoked" ? t("restore") : t("extend")}
+          </Button>
+          {state === "revoked" ? null : (
+            <Button variant="ghost" size="s" loading={pending} onClick={revoke}>
+              {t("revoke")}
+            </Button>
+          )}
+        </>
       )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent aria-describedby={undefined}>
@@ -96,12 +144,14 @@ export function AccessSource({
   target,
   title,
   row,
+  removal,
 }: {
   slug: string;
   userId: string;
   target: AccessTarget;
   title: string;
   row: AccessRow;
+  removal?: Removal;
 }) {
   const label = useAccessLabel()(row);
   return (
@@ -110,7 +160,7 @@ export function AccessSource({
         <span className="truncate text-body-s text-text-muted">{title}</span>
         <Badge tone={label.tone}>{label.text}</Badge>
       </div>
-      <AccessActions slug={slug} userId={userId} target={target} row={row} />
+      <AccessActions slug={slug} userId={userId} target={target} row={row} removal={removal} />
     </div>
   );
 }

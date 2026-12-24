@@ -53,7 +53,7 @@ export function AccountMenu({
       aria-label={t(plan.state === "expired" ? "planExpired" : "plan", { name: PLAN[plan.plan].name })}
       className="flex shrink-0 rounded-full transition duration-200 ease-100 active:scale-98 group-data-collapsed/sidebar:hidden"
     >
-      <Badge tone={plan.state === "expired" ? "error" : plan.state === "grace" ? "warning" : PLAN[plan.plan].tone} dot={false}>
+      <Badge tone={plan.state === "expired" ? "error" : plan.state === "grace" ? "warning" : PLAN[plan.plan].tone} icon={false}>
         {PLAN[plan.plan].name}
       </Badge>
     </Link>

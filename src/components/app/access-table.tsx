@@ -52,7 +52,7 @@ export function AccessTable({ slug, rows }: { slug: string; rows: AccessEntry[] 
       <div className="flex flex-col gap-100 bp-200:flex-row">
         <Input
           type="search"
-          className="flex-1"
+          className="bg-island bp-200:flex-1"
           iconStart={<Search />}
           clearable
           placeholder={t("searchPlaceholder")}
@@ -61,13 +61,13 @@ export function AccessTable({ slug, rows }: { slug: string; rows: AccessEntry[] 
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <Select className="bp-200:w-auto" value={source} onValueChange={setSource} aria-label={t("filterSource")}>
+        <Select className="bg-island bp-200:w-auto" value={source} onValueChange={setSource} aria-label={t("filterSource")}>
           <SelectItem value={ALL}>{t("allSources")}</SelectItem>
           <SelectItem value="manual">{t("source.manual")}</SelectItem>
           <SelectItem value="webhook">{t("source.webhook")}</SelectItem>
           <SelectItem value="mcp">{t("source.mcp")}</SelectItem>
         </Select>
-        <Select className="bp-200:w-auto" value={status} onValueChange={setStatus} aria-label={t("filterStatus")}>
+        <Select className="bg-island bp-200:w-auto" value={status} onValueChange={setStatus} aria-label={t("filterStatus")}>
           <SelectItem value={ALL}>{t("allStatuses")}</SelectItem>
           <SelectItem value="active">{t("status.active")}</SelectItem>
           <SelectItem value="expired">{t("status.expired")}</SelectItem>

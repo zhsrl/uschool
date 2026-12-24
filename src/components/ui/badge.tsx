@@ -1,15 +1,17 @@
 import { cva } from "class-variance-authority";
+import { BadgeCheck, CircleAlert, CircleDashed, Clock, Flame, Info, Sparkles } from "lucide-react";
 import { type ComponentProps, forwardRef, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
 // @iminovart/ui badge
 
-// Спека: ./badge.component.md. Статус — пастельный чип *-subtle с текстом того же оттенка и точкой.
+// Спека: ./badge.component.md. Статус — чип *-subtle с текстом того же оттенка и значком.
+// Изменён под референс владельца: при обновлении из registry не перезаписывать. Цвета тёмной темы — styles/iminovart/badge.css.
 // Варианта accent нет: акцент на статусе невозможен по типу (DESIGN.md, Colors).
 
 export const badgeVariants = cva(
-  "inline-flex h-300 max-w-full shrink-0 items-center gap-050 rounded-full px-100 text-label-s whitespace-nowrap",
+  "inline-flex h-350 w-fit max-w-full shrink-0 items-center gap-100 rounded-100 px-100 text-label-m whitespace-nowrap",
   {
     variants: {
       tone: {
@@ -28,11 +30,21 @@ export const badgeVariants = cva(
 
 export type BadgeTone = "neutral" | "success" | "warning" | "error" | "info" | "peach" | "lilac";
 
+const ICONS: Record<BadgeTone, ReactNode> = {
+  neutral: <CircleDashed />,
+  success: <BadgeCheck />,
+  warning: <Clock />,
+  error: <CircleAlert />,
+  info: <Info />,
+  peach: <Flame />,
+  lilac: <Sparkles />,
+};
+
 export type BadgeProps = Omit<ComponentProps<"span">, "children"> & {
   /** Статусы: success, warning, error, info, neutral. Теги и категории: peach, lilac, neutral. */
   tone?: BadgeTone;
-  /** Точка того же цвета слева. Убирать у тегов, где чипов много подряд. */
-  dot?: boolean;
+  /** Значок слева. По умолчанию — по tone; свой задают, когда смысл точнее (черновик, пауза); false — без значка. */
+  icon?: ReactNode | false;
   /** Одно-два слова: «Оплачен», «Ждёт отправки». */
   children: ReactNode;
   /** Блик (#15): светлая полоса медленно проходит по бейджу. Для одного бейджа на экране: «Новинка», скидка. */
@@ -42,10 +54,14 @@ export type BadgeProps = Omit<ComponentProps<"span">, "children"> & {
 };
 
 /** Пастельный чип статуса или тега. Цвет — не единственный носитель смысла: текст обязателен. */
-export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(function Badge({ tone = "neutral", dot = true, shine = false, beam = false, className, children, ...props }: BadgeProps, ref) {
+export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(function Badge({ tone = "neutral", icon, shine = false, beam = false, className, children, ...props }: BadgeProps, ref) {
   return (
-    <span className={cn(badgeVariants({ tone }), shine && "shine before:animate-shine-loop", beam && "beam", className)} data-slot="badge" ref={ref} {...props}>
-      {dot && <span aria-hidden="true" className="size-100 shrink-0 rounded-full bg-current" />}
+    <span className={cn(badgeVariants({ tone }), shine && "shine before:animate-shine-loop", beam && "beam", className)} data-slot="badge" data-tone={tone} ref={ref} {...props}>
+      {icon !== false && (
+        <span aria-hidden="true" className="inline-flex size-200 shrink-0 *:size-full">
+          {icon ?? ICONS[tone]}
+        </span>
+      )}
       <span className="truncate">{children}</span>
     </span>
   );

@@ -2,7 +2,7 @@ import { getLocale } from "next-intl/server";
 import { getTranslations } from "next-intl/server";
 import { LinkButton, TextField } from "@/components/app/fields";
 import Image from "next/image";
-import { ImageIcon } from "lucide-react";
+import { FileText, ImageIcon } from "lucide-react";
 import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/components/app/admin-controls";
 import { CourseAgreement, type AcceptedAgreement } from "@/components/app/course-agreement";
@@ -127,7 +127,7 @@ export default async function AdminCoursePage({ params }: PageProps<"/[school]/a
           <div className="flex min-w-0 flex-1 flex-col justify-between gap-200">
             <div className="flex flex-col items-start gap-100">
               <h1 className="text-heading-m wrap-break-word text-text bp-200:text-heading-l">{course.title}</h1>
-              <Badge tone={course.is_published ? "success" : "neutral"}>{course.is_published ? t("published") : t("draft")}</Badge>
+              <Badge tone={course.is_published ? "success" : "neutral"} icon={course.is_published ? undefined : <FileText />}>{course.is_published ? t("published") : t("draft")}</Badge>
             </div>
             <div className="flex flex-wrap items-center gap-100">
               <LinkButton href={`/${slug}/courses/${course.id}`} variant="secondary" direction="forward">{t("preview")}</LinkButton>
