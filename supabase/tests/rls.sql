@@ -1295,7 +1295,6 @@ update courses set is_published = false where id = 'c3000000-0000-0000-0000-0000
 update courses set is_published = true where id = 'c3000000-0000-0000-0000-0000000000aa';
 select t.denied('MCP: не удаляет курс', format('delete from courses where id = %L', :'TC'));
 select t.denied('MCP: не удаляет урок', format('delete from lessons where id = %L', :'TL'));
-select t.denied('MCP: не удаляет поток', format('delete from streams where id = %L', :'TS'));
 select t.denied('MCP: не удаляет студента', format('delete from school_memberships where user_id = %L', :'pupil'));
 select t.denied('MCP: не правит студента', format('update school_memberships set full_name = %L where user_id = %L', 'x', :'pupil'));
 select t.denied('MCP: не меняет школу', format('update schools set name = %L where id = %L', 'x', :'T'));
@@ -1352,6 +1351,16 @@ update streams set name = 'Новое имя' where id = :'agent_stream';
 select t.check_count('MCP: переименовывает поток', format('select 1 from streams where id = %L and name = %L', :'agent_stream', 'Новое имя'), 1);
 delete from stream_members where stream_id = :'agent_stream' and user_id = :'pupil2';
 select t.check_count('MCP: убирает студента из потока', format('select 1 from stream_members where stream_id = %L', :'agent_stream'), 0);
+-- удаление потока с участниками, курсами и email: всё уходит каскадом
+select grant_access(:'pupil2', null, :'agent_stream', null);
+insert into stream_courses (school_id, stream_id, course_id) values (:'T', :'agent_stream', :'TC');
+select set_config('request.jwt.claim.sub', :'pupil', false);
+select t.denied('MCP: агент студента не удаляет поток', format('delete from streams where id = %L', :'agent_stream'));
+select set_config('request.jwt.claim.sub', :'curator', false);
+delete from streams where id = :'agent_stream';
+select t.check_count('MCP: удаляет поток вместе с участниками, курсами и email', format('select 1 from streams where id = %L union all
+  select 1 from stream_members where stream_id = %L union all select 1 from stream_courses where stream_id = %L union all
+  select 1 from stream_invites where stream_id = %L', :'agent_stream', :'agent_stream', :'agent_stream', :'agent_stream'), 0);
 select remove_lesson_youtube('e3000000-0000-0000-0000-0000000000aa');
 select t.check_count('MCP: убирает видео YouTube', $q$select 1 from lessons where id = 'e3000000-0000-0000-0000-0000000000aa' and video_provider is null$q$, 1);
 select t.denied('MCP: не убирает загруженное видео', $q$select remove_lesson_youtube('e3000000-0000-0000-0000-0000000000bb')$q$);

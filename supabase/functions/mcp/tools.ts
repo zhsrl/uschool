@@ -395,6 +395,19 @@ const TOOLS: Record<string, Tool> = {
         .select("id, name").single());
     },
   },
+  delete_stream: {
+    description: "Удалить поток безвозвратно: участники теряют доступ к его курсам, список разрешённых email и код регистрации пропадают. Аккаунты студентов, личный доступ и прогресс остаются. Перед вызовом назовите пользователю поток, число участников (list_streams) и получите подтверждение.",
+    properties: { stream_id: str("ID потока") },
+    required: ["stream_id"],
+    write: true,
+    destructive: true,
+    run: async (ctx, args) => {
+      const stream = await streamOf(ctx, args);
+      const row = unwrap(await ctx.db.from("streams").delete().eq("id", stream).eq("school_id", ctx.school.id).select("id, name").maybeSingle());
+      if (!row) throw new ToolError("Поток не найден в этой школе или нет прав");
+      return { deleted: row };
+    },
+  },
   remove_stream_student: {
     description: "Убрать студента из потока насовсем: он пропадает из участников и теряет доступ к курсам потока (личный доступ и прогресс остаются). Отличие от revoke_access: тот оставляет студента в потоке с отозванным доступом. Вернуть — grant_access с stream_id.",
     properties: { stream_id: str("ID потока"), student_id: access.student_id },
