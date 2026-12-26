@@ -6,6 +6,7 @@ import { ActionForm, SubmitButton } from "@/components/app/action-form";
 import { CopyLink } from "@/components/app/copy-link";
 import { ImageField } from "@/components/app/image-field";
 import { LanguageSection } from "@/components/app/language-switch";
+import { McpConnect } from "@/components/app/mcp-connect";
 import { PlanTab } from "@/components/app/plan-tab";
 import { Section } from "@/components/app/section";
 import { ThemeSection } from "@/components/app/theme-switch";
@@ -149,6 +150,7 @@ export default async function SchoolProfilePage({ params, searchParams }: PagePr
         <TabsContent value="settings" className="flex flex-col gap-150">
           <ThemeSection />
           <LanguageSection />
+          <McpConnect schoolId={school.id} />
           <Section
             collapsible
             title={tPassword("title")}

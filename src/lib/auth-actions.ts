@@ -1,6 +1,7 @@
 "use server";
 
 import { getTranslations } from "next-intl/server";
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { invoke } from "@/lib/functions";
@@ -100,4 +101,14 @@ export async function setPassword(slug: string, form: FormData): Promise<ActionR
   const result = await invoke<{ ok: true }>(supabase, "account", { action: "change_password", schoolId: school.id, password });
   if ("error" in result) return result;
   redirect(adminHome(slug, membership));
+}
+
+/** Отключить ИИ-приложение от своего аккаунта: его токены перестают работать. */
+export async function disconnectAgent(clientId: string): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.auth.oauth.revokeGrant({ clientId });
+  const t = await getTranslations("McpConnect");
+  if (error) return { error: error.message };
+  revalidatePath("/[school]/admin", "layout");
+  return { message: t("disconnected") };
 }

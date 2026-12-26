@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { LanguageSection } from "@/components/app/language-switch";
+import { McpConnect } from "@/components/app/mcp-connect";
 import { ThemeSection } from "@/components/app/theme-switch";
 import { PageHeader } from "@/components/patterns/page-header";
 import { requireStaff } from "@/lib/tenant";
@@ -15,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Личные настройки сотрудника. Настройки самой школы («Школа») остаются у администратора. */
 export default async function StaffSettingsPage({ params }: PageProps<"/[school]/admin/settings">) {
   const { school: slug } = await params;
-  await requireStaff(slug);
+  const { school } = await requireStaff(slug);
   const t = await getTranslations("AccountMenu");
   const tCommon = await getTranslations("Common");
   return (
@@ -23,6 +24,7 @@ export default async function StaffSettingsPage({ params }: PageProps<"/[school]
       <PageHeader title={t("settings")} />
       <ThemeSection />
       <LanguageSection />
+      <McpConnect schoolId={school.id} />
       <Link
         href={`/${slug}/set-password`}
         className="flex items-center gap-150 rounded-400 bg-island p-200 transition duration-200 ease-100 hover:bg-sunken bp-200:p-300"

@@ -445,12 +445,12 @@
 
     // OAuth server configuration
     "oauth_server": {
-      // Enable OAuth server functionality
-      "enabled": false,
+      // uschool: вход Claude и ChatGPT в MCP (функция mcp).
+      "enabled": true,
       // Path for OAuth consent flow UI
       "authorization_url_path": "/oauth/consent",
-      // Allow dynamic client registration
-      "allow_dynamic_registration": false
+      // Клиенты MCP регистрируются сами; адрес возврата проверяет страница согласия.
+      "allow_dynamic_registration": true
     }
   },
 
@@ -464,6 +464,10 @@
     },
     // Внешняя выдача доступа: вызывающего подтверждает API-ключ школы.
     "access-webhook": {
+      "verify_jwt": false,
+    },
+    // MCP: токен проверяет сама функция и без него отвечает 401 с адресом сервера входа.
+    "mcp": {
       "verify_jwt": false,
     },
   },

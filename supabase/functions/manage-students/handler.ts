@@ -144,7 +144,7 @@ async function addStudent(body: Record<string, unknown>, schoolId: string, deps:
     // Составной внешний ключ не даст назначить курс другой школы.
     const { error } = await adminClient
       .from("course_enrollments")
-      .insert(courseIds.map((course_id) => ({ school_id: schoolId, course_id, user_id: userId, expires_at: expiresAt, source: "manual" })));
+      .insert(courseIds.map((course_id) => ({ school_id: schoolId, course_id, user_id: userId, expires_at: expiresAt, source: deps.agent ? "mcp" : "manual" })));
     if (error) throw error;
   }
 

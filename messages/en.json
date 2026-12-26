@@ -1357,5 +1357,35 @@
     "restoreTitle": "Restore access",
     "extendTitle": "Extend access",
     "extendHint": "Months are added to the current expiry."
+  },
+  "McpConsent": {
+    "title": "Connect AI to uschool",
+    "signInHint": "Sign in with your school administrator or staff account.",
+    "request": "“{app}” is asking for access to your account. After you allow it, you will return to {host}.",
+    "account": "Signed in as {email}",
+    "schools": "Schools: {list}",
+    "can": "Within your role it can: view students, courses, cohorts and access; add students and cohorts; grant, extend and revoke access; create and publish courses and lessons.",
+    "cannot": "It cannot delete, change passwords, the team, settings or the plan.",
+    "privacy": "Student names and emails will be sent to this AI service.",
+    "allow": "Allow",
+    "deny": "Deny",
+    "otherAccount": "Use another account",
+    "expired": "This request has expired. Start connecting again in the app.",
+    "untrusted": "This app returns to an unknown address. Only Claude and ChatGPT can be connected.",
+    "noSchool": "Available to administrators and staff of schools on the Pro plan. If you have a temporary password, change it on the school site first.",
+    "refused": "This connection cannot be allowed."
+  },
+  "McpConnect": {
+    "title": "Connect AI",
+    "description": "Run your school from Claude or ChatGPT: add a connector with this address and sign in with your account.",
+    "copy": "Copy address",
+    "pro": "Connecting AI is available on the Pro plan.",
+    "connected": "Connected apps",
+    "none": "Nothing connected yet.",
+    "since": "Connected {date}",
+    "disconnect": "Disconnect",
+    "disconnectTitle": "Disconnect “{app}”?",
+    "disconnectText": "The app will lose access. You can connect it again at any time.",
+    "disconnected": "App disconnected"
   }
 }

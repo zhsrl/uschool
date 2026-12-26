@@ -24,6 +24,8 @@ async function createSchool(body: Record<string, unknown>, deps: Deps): Promise<
   const name = text(body.name, 120);
   const email = text(body.email, 254).toLowerCase();
   if (!SLUG.test(slug)) return json({ error: "Адрес: латиница, цифры и дефис, до 40 символов" }, 400);
+  // /oauth занят страницей входа для ИИ-приложений.
+  if (slug === "oauth") return json({ error: "Этот адрес занят" }, 400);
   if (!name) return json({ error: "Введите название школы" }, 400);
   if (!EMAIL.test(email)) return json({ error: "Проверьте email" }, 400);
 
