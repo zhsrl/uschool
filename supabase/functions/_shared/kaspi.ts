@@ -20,7 +20,7 @@ export class KaspiError extends Error {
 }
 
 export async function kaspi<T>(deps: Pick<Deps, "env">, path: string, init: RequestInit = {}): Promise<T> {
-  const base = deps.env("KASPI_API_URL") ?? "https://113-30-191-19.sslip.io/v2";
+  const base = deps.env("KASPI_API_URL") ?? "https://54-93-82-130.sslip.io/v2";
   const res = await fetch(`${base}${path}`, {
     ...init,
     headers: { ...init.headers, Authorization: `Bearer ${deps.env("KASPI_API_KEY")}`, "Content-Type": "application/json" },
